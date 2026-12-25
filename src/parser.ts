@@ -4,6 +4,9 @@ export type AnnType = "ins" | "del" | "sub" | "hl" | "com";
 export interface Comment {
   text: string;
   attrs: Attrs;
+  /** Source offsets of the comment's text, between `{>>` and `<<}`. */
+  s: number;
+  e: number;
 }
 
 export interface Ann {
@@ -359,12 +362,12 @@ class InlineParser {
     const comments: Comment[] = [];
     const own = parseAttrs(C, end, b);
     if (own) end = own.end;
-    if (t === "com") comments.push({ text: C.slice(i + 3, close), attrs: own?.attrs ?? {} });
+    if (t === "com") comments.push({ text: C.slice(i + 3, close), attrs: own?.attrs ?? {}, s: this.S(i + 3), e: this.E(close) });
     else if (own) attrs = own.attrs;
     while (C.startsWith("{>>", end)) {
       const c2 = C.indexOf("<<}", end + 3);
       if (c2 < 0 || c2 + 3 > b) break;
-      const com: Comment = { text: C.slice(end + 3, c2), attrs: {} };
+      const com: Comment = { text: C.slice(end + 3, c2), attrs: {}, s: this.S(end + 3), e: this.E(c2) };
       end = c2 + 3;
       const more = parseAttrs(C, end, b);
       if (more) {

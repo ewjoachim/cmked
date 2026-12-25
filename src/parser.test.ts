@@ -34,7 +34,7 @@ describe("parseDocument", () => {
     expect([sub.oldText, sub.newText]).toEqual(["come", "arrived"]);
     expect(sub.attrs).toEqual({ author: "Joachim", time: "1798208021" });
     expect(CHAPTER.slice(del.inS, del.inE)).toBe("still");
-    expect(com.comments).toEqual([{ text: "Love this opening line.", attrs: { author: "Joachim", time: "1798208160" } }]);
+    expect(com.comments).toMatchObject([{ text: "Love this opening line.", attrs: { author: "Joachim", time: "1798208160" } }]);
     expect(ins.text).toBe(" held high");
   });
 
@@ -53,6 +53,14 @@ describe("parseDocument", () => {
     expect(d.blocks[5].nodes.map(n => n.t)).toEqual(["text"]);
     expect(d.blocks[6].nodes.map(n => n.t)).toEqual(["strong", "text", "em", "text", "text", "text", "text", "text", "code"]);
   });
+});
+
+it("locates each comment's text in the source, so it can be edited in place", () => {
+  const doc = parseDocument(CHAPTER);
+  for (const a of doc.anns) for (const c of a.comments) expect(CHAPTER.slice(c.s, c.e)).toBe(c.text);
+  const reply = doc.anns[3].comments[1];
+  const edited = CHAPTER.slice(0, reply.s) + "Spiral, fixing it." + CHAPTER.slice(reply.e);
+  expect(parseDocument(edited).anns[3].comments[1]).toMatchObject({ text: "Spiral, fixing it.", attrs: { author: "Anna B" } });
 });
 
 describe("applyResolution", () => {

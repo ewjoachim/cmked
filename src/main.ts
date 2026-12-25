@@ -3,6 +3,7 @@ import {
   type Ann,
   type Attrs,
   type Block,
+  type Comment,
   type Inline,
   type Parsed,
   applyResolution,
@@ -337,7 +338,6 @@ function fmtTime(v: string) {
 }
 
 function metaRow(attrs: Attrs) {
-  if (!attrs.author && !attrs.time) return null;
   const row = h("div", "meta");
   if (attrs.author) row.append(h("b", null, attrs.author));
   if (attrs.time) row.append(h("time", null, fmtTime(attrs.time)));
@@ -358,8 +358,7 @@ function cardFor(a: Ann) {
   const c = h("div", "card " + (isSuggestion(a) ? "sugg" : "note"));
   c.dataset.ann = String(a.id);
   if (isSuggestion(a)) {
-    const meta = metaRow(a.attrs);
-    if (meta) c.append(meta);
+    if (a.attrs.author || a.attrs.time) c.append(metaRow(a.attrs));
     const line = h("div", "sugg-line");
     if (a.t === "sub") line.append(h("span", "tag", "Replace "), h("q", "old", clip(a.oldText)), " with ", h("q", "new", clip(a.newText)));
     else if (a.t === "ins") line.append(h("span", "tag", "Add "), h("q", "new", clip(a.text)));
@@ -369,8 +368,9 @@ function cardFor(a: Ann) {
   for (const com of a.comments) {
     const row = h("div", "comment");
     const meta = metaRow(com.attrs);
-    if (meta) row.append(meta);
-    row.append(h("div", "text", com.text));
+    const text = h("div", "text", com.text);
+    meta.append(h("span", "grow"), btn("Edit", "edit-btn", () => editComment(row, text, com, a)));
+    row.append(meta, text);
     c.append(row);
   }
   const act = h("div", "actions");
@@ -675,6 +675,41 @@ function closeComposer() {
   composer = null;
   CSS.highlights?.delete("pending");
   layout();
+}
+
+function editComment(row: HTMLElement, text: HTMLElement, com: Comment, a: Ann) {
+  setActive(a.id);
+  const existing = row.querySelector("textarea");
+  if (existing) return existing.focus();
+  const ta = h("textarea");
+  ta.rows = 1;
+  ta.value = com.text;
+  const close = () => {
+    ta.remove();
+    text.hidden = false;
+    layout();
+  };
+  const submit = () => {
+    const v = oneLine(ta.value).trim();
+    if (!v || v === com.text) return close();
+    apply(com.s, com.e, v, a.s);
+  };
+  text.hidden = true;
+  text.after(ta);
+  ta.addEventListener("click", e => e.stopPropagation());
+  ta.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" && !ev.isComposing) {
+      ev.preventDefault();
+      submit();
+    }
+    if (ev.key === "Escape") {
+      ev.stopPropagation();
+      close();
+    }
+  });
+  ta.addEventListener("input", () => autoGrow(ta));
+  autoGrow(ta);
+  ta.focus({ preventScroll: true });
 }
 
 function openReply(card: HTMLElement, a: Ann) {
