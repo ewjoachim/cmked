@@ -129,6 +129,29 @@ export function contentRanges(a: Ann): { range: Span; cls: string }[] {
   return [{ range: [a.inS, a.inE], cls: "cm-" + a.t }];
 }
 
+const BLOCK_START = /^(?:[#>*+=_<-]|\d{1,9}[.)]|`{3}|~{3})/;
+
+/**
+ * Comment text as typed → as stored inside `{>>…<<}`. A comment sits inside a paragraph, so blank
+ * lines are dropped and lines that would start a block (list, heading, quote…) get a backslash.
+ */
+export function commentToSource(text: string): string {
+  return text
+    .replace(/\r/g, "")
+    .split("\n")
+    .map(l => l.trim())
+    .filter(Boolean)
+    .map((l, i) => (i > 0 && BLOCK_START.test(l) ? "\\" + l : l))
+    .join("\n");
+}
+
+export function commentFromSource(text: string): string {
+  return text
+    .split("\n")
+    .map((l, i) => (i > 0 && l.startsWith("\\") && BLOCK_START.test(l.slice(1)) ? l.slice(1) : l))
+    .join("\n");
+}
+
 export const isSuggestion = (a: Ann) => a.t === "ins" || a.t === "del" || a.t === "sub";
 
 export function attrString(author: string, now = Date.now()): string {

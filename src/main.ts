@@ -1,5 +1,16 @@
 import "./style.css";
-import { type Ann, type Attrs, type Comment, type Span, applyResolution, attrString, diffMarkup, isSuggestion } from "./critic";
+import {
+  type Ann,
+  type Attrs,
+  type Comment,
+  type Span,
+  applyResolution,
+  attrString,
+  commentFromSource,
+  commentToSource,
+  diffMarkup,
+  isSuggestion,
+} from "./critic";
 import { renderDocument } from "./render";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -232,7 +243,7 @@ function cardFor(a: Ann) {
   for (const com of a.comments) {
     const row = h("div", "comment");
     const meta = metaRow(com.attrs);
-    const text = h("div", "text", com.text);
+    const text = h("div", "text", commentFromSource(com.text));
     meta.append(h("span", "grow"), btn("Edit", "edit-btn", () => editComment(row, text, com, a)));
     row.append(meta, text);
     c.append(row);
@@ -493,8 +504,9 @@ function openComposer(kind: ComposerKind, sel: Selected, initial = "") {
     const val = oneLine(ta.value);
     const { s, e } = sel;
     if (kind === "comment") {
-      if (!val.trim()) return;
-      const com = `{>>${val.trim()}<<}` + stamp();
+      const text = commentToSource(ta.value);
+      if (!text) return;
+      const com = `{>>${text}<<}` + stamp();
       apply(s, e, s < e ? `{==${source.slice(s, e)}==}${com}` : com, s);
     } else if (kind === "insert") {
       if (!val) return;
@@ -520,7 +532,7 @@ function openComposer(kind: ComposerKind, sel: Selected, initial = "") {
   composer = { el: card, ta, initial, top: sel.rect.top - margin.getBoundingClientRect().top };
   if (!sel.range.collapsed) CSS.highlights?.set("pending", new Highlight(sel.range));
   ta.addEventListener("keydown", ev => {
-    if (ev.key === "Enter" && !ev.isComposing) {
+    if (ev.key === "Enter" && !ev.isComposing && !(ev.shiftKey && kind === "comment")) {
       ev.preventDefault();
       submit();
     }
@@ -547,14 +559,14 @@ function editComment(row: HTMLElement, text: HTMLElement, com: Comment, a: Ann) 
   if (existing) return existing.focus();
   const ta = h("textarea");
   ta.rows = 1;
-  ta.value = com.text;
+  ta.value = commentFromSource(com.text);
   const close = () => {
     ta.remove();
     text.hidden = false;
     layout();
   };
   const submit = () => {
-    const v = oneLine(ta.value).trim();
+    const v = commentToSource(ta.value);
     if (!v || v === com.text) return close();
     apply(com.s, com.e, v, a.s);
   };
@@ -562,7 +574,7 @@ function editComment(row: HTMLElement, text: HTMLElement, com: Comment, a: Ann) 
   text.after(ta);
   ta.addEventListener("click", e => e.stopPropagation());
   ta.addEventListener("keydown", ev => {
-    if (ev.key === "Enter" && !ev.isComposing) {
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
       ev.preventDefault();
       submit();
     }
@@ -589,7 +601,7 @@ function openReply(card: HTMLElement, a: Ann) {
     layout();
   };
   const submit = () => {
-    const v = oneLine(ta.value).trim();
+    const v = commentToSource(ta.value);
     if (v) apply(a.e, a.e, `{>>${v}<<}` + stamp(), a.s);
   };
   const row = h("div", "actions");
@@ -598,7 +610,7 @@ function openReply(card: HTMLElement, a: Ann) {
   card.append(box);
   ta.addEventListener("click", e => e.stopPropagation());
   ta.addEventListener("keydown", ev => {
-    if (ev.key === "Enter" && !ev.isComposing) {
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
       ev.preventDefault();
       submit();
     }

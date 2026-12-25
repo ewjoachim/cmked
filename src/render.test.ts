@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
+import { commentToSource } from "./critic";
 import { alignText, renderDocument } from "./render";
 
 const DOC = `---
@@ -97,5 +98,14 @@ describe("renderDocument", () => {
     expect(p.textContent).toContain("First line\nsecond line");
     const bounds = blocks.get(p)!;
     expect(DOC.slice(...bounds).startsWith("First line")).toBe(true);
+  });
+
+  it("keeps a multi-line comment inside its paragraph", () => {
+    const src = `Before {>>${commentToSource("Note:\n- one\n> two\n---")}<<} after.\n`;
+    const r = render(src);
+    expect(r.el.children.length).toBe(1);
+    expect(r.el.firstElementChild!.tagName).toBe("P");
+    expect(r.el.textContent).toBe("Before  after.");
+    expect(r.anns[0].comments[0].text).toBe("Note:\n\\- one\n\\> two\n\\---");
   });
 });

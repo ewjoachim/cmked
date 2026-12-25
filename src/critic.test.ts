@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyResolution, attrString, diffMarkup, isSuggestion, scanCritic } from "./critic";
+import { applyResolution, attrString, commentFromSource, commentToSource, diffMarkup, isSuggestion, scanCritic } from "./critic";
 
 export const CHAPTER = `---
 title: The Lighthouse Keeper
@@ -80,6 +80,15 @@ describe("diffMarkup", () => {
 
   it("returns null when nothing changed", () => {
     expect(diffMarkup("same", "same", "{A}")).toBeNull();
+  });
+});
+
+describe("multi-line comments", () => {
+  it("drops blank lines and escapes lines that would start a block", () => {
+    const typed = "Two things:\n\n- the stairs\n  # of steps\n1. later\nfine";
+    const stored = commentToSource(typed);
+    expect(stored).toBe("Two things:\n\\- the stairs\n\\# of steps\n\\1. later\nfine");
+    expect(commentFromSource(stored)).toBe("Two things:\n- the stairs\n# of steps\n1. later\nfine");
   });
 });
 
