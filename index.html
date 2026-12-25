@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cmked</title>
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+<header class="bar">
+  <span class="brand">cmked</span>
+  <span class="doc-tools fname" id="fname"></span><span class="doc-tools dirty" id="dirty" title="Unsaved changes">●</span>
+  <span class="doc-tools counts" id="counts"></span>
+  <span class="spacer"></span>
+  <span class="doc-tools">
+    <button id="btn-undo" title="Undo (⌘Z)">↶</button><button id="btn-redo" title="Redo (⇧⌘Z)">↷</button>
+    <button id="btn-accept-all" title="Accept every suggestion">Accept all</button><button id="btn-reject-all" title="Reject every suggestion">Reject all</button>
+    <button id="btn-source" title="Edit the raw Markdown">Source</button>
+  </span>
+  <span class="sep doc-tools"></span>
+  <button id="btn-open" title="Open (⌘O)">Open</button>
+  <button id="btn-save" class="doc-tools" title="Save (⌘S)">Save</button>
+  <span class="sep"></span>
+  <span class="seg"><button data-font="serif" style="font-family:var(--serif)">Serif</button><button data-font="sans">Sans</button></span>
+  <span class="seg"><button data-theme="light" title="Light">☀︎</button><button data-theme="dark" title="Dark">☾</button></span>
+  <button id="btn-name" title="Name used on your comments and suggestions">👤</button>
+</header>
+
+<main>
+  <section id="empty">
+    <h1 id="folder-name"></h1>
+    <p>Pick a file to review. Select text to comment or suggest edits; everything is saved back as CriticMarkup.</p>
+    <div class="file-list" id="empty-files"></div>
+  </section>
+  <div id="layout" hidden>
+    <article id="doc" contenteditable="true" spellcheck="false"></article>
+    <aside id="margin"></aside>
+  </div>
+  <div id="source-wrap" hidden><textarea id="source" spellcheck="false"></textarea></div>
+</main>
+
+<div id="files-pop" class="file-list" hidden></div>
+<div id="selbar" hidden>
+  <button data-act="comment" title="Comment (⌘⌥M)">💬 Comment</button>
+  <button data-act="suggest" title="Suggest a replacement (or just start typing)">✎ Suggest</button>
+  <button data-act="delete" title="Suggest deleting (⌫)">⌫ Delete</button>
+</div>
+<div id="toast"></div>
+</body>
+</html>
