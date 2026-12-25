@@ -59,6 +59,7 @@ body:not(.loaded) .doc-tools { display: none; }
 #doc { background: var(--paper); box-shadow: var(--shadow); border-radius: 4px; padding: 72px 84px 96px; min-height: 80vh; outline: none;
   caret-color: var(--accent); font-family: var(--read-font); font-size: var(--read-size); line-height: 1.65; overflow-wrap: break-word; }
 #doc p { margin: 0 0 1em; }
+#doc p, #doc li { white-space: pre-line; }
 #doc h1, #doc h2, #doc h3, #doc h4, #doc h5, #doc h6 { line-height: 1.25; font-weight: 600; margin: 1.6em 0 .7em; }
 #doc h1 { font-size: 1.75em; } #doc h2 { font-size: 1.4em; } #doc h3 { font-size: 1.2em; } #doc h4, #doc h5, #doc h6 { font-size: 1em; }
 #doc > :first-child, #doc .front + * { margin-top: 0; }
