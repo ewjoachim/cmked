@@ -65,11 +65,21 @@ const dirty = () => loaded() && source !== saved;
 
 /* ---------- server ---------- */
 
+class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function api(url: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch("/api" + url, { ...init, headers: { "x-cmked": "1", ...init.headers } });
-  if (!res.ok) throw new Error((await res.text()) || res.statusText);
+  if (!res.ok) throw new ApiError(res.status, (await res.text()) || res.statusText);
   return res;
 }
+
+const fileUrl = (path: string) => "/file?path=" + encodeURIComponent(path);
 
 async function refreshFiles() {
   try {
@@ -94,16 +104,23 @@ async function refreshFiles() {
   }
 }
 
+async function fetchFile(path: string) {
+  const res = await api(fileUrl(path));
+  return { text: await res.text(), mtime: res.headers.get("x-mtime") ?? "*" };
+}
+
 async function openPath(path: string) {
   if (path === currentPath) return;
-  if (dirty() && !confirm(`Discard unsaved changes to ${currentPath}?`)) return;
-  let text: string;
+  await flushSave();
+  if (dirty() && !confirm(`${currentPath} could not be saved. Discard your changes to it?`)) return;
+  let file: { text: string; mtime: string };
   try {
-    text = await (await api("/file?path=" + encodeURIComponent(path))).text();
+    file = await fetchFile(path);
   } catch (err) {
     return toast(`Could not open ${path}: ${(err as Error).message}`);
   }
-  source = saved = text;
+  source = saved = file.text;
+  mtime = file.mtime;
   currentPath = path;
   undoStack = [];
   redoStack = [];
@@ -117,16 +134,54 @@ async function openPath(path: string) {
   scrollTo(0, 0);
 }
 
-async function save() {
-  if (!currentPath) return;
+let mtime = "*";
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let saving: Promise<void> = Promise.resolve();
+
+function scheduleSave(delay: number) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => void flushSave(), delay);
+}
+
+function flushSave(): Promise<void> {
+  clearTimeout(saveTimer);
+  saving = saving.then(() => saveNow(false));
+  return saving;
+}
+
+async function saveNow(force: boolean): Promise<void> {
+  const path = currentPath;
+  if (!path || !dirty()) return;
   const text = source;
   try {
-    await api("/file?path=" + encodeURIComponent(currentPath), { method: "PUT", body: text });
+    const res = await api(fileUrl(path), { method: "PUT", body: text, headers: { "x-base-mtime": force ? "*" : mtime } });
+    if (path !== currentPath) return;
+    mtime = res.headers.get("x-mtime") ?? "*";
     saved = text;
     updateChrome();
-    toast("Saved " + currentPath);
   } catch (err) {
+    if (err instanceof ApiError && err.status === 409) return resolveConflict(path);
     toast("Could not save: " + (err as Error).message);
+  }
+}
+
+async function resolveConflict(path: string): Promise<void> {
+  const overwrite = confirm(
+    `${path} changed on disk since you opened it.\n\n` +
+      "OK: overwrite it with your version.\n" +
+      "Cancel: load the version on disk (undo brings yours back).",
+  );
+  if (overwrite) return saveNow(true);
+  try {
+    const file = await fetchFile(path);
+    pushUndo();
+    source = saved = file.text;
+    mtime = file.mtime;
+    active = null;
+    if (sourceMode) srcTa.value = source;
+    else render();
+  } catch (err) {
+    toast(`Could not reload ${path}: ${(err as Error).message}`);
   }
 }
 
@@ -142,6 +197,7 @@ function render() {
   refreshActive();
   layout();
   updateChrome();
+  if (dirty()) scheduleSave(0);
 }
 
 function renderDoc(parsed: Parsed) {
@@ -818,7 +874,7 @@ addEventListener("keydown", e => {
   const inField = (e.target as Element).matches?.("textarea, input");
   if (mod && k === "s") {
     e.preventDefault();
-    void save();
+    void flushSave();
   } else if (mod && k === "o") {
     e.preventDefault();
     void toggleFiles();
@@ -844,10 +900,10 @@ addEventListener("keydown", e => {
 srcTa.addEventListener("input", () => {
   source = srcTa.value;
   updateChrome();
+  scheduleSave(800);
 });
 
 $("#btn-open").addEventListener("click", () => void toggleFiles());
-$("#btn-save").addEventListener("click", () => void save());
 $("#btn-undo").addEventListener("click", undo);
 $("#btn-redo").addEventListener("click", redo);
 $("#btn-accept-all").addEventListener("click", () => resolveAll(true));

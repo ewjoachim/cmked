@@ -55,11 +55,19 @@ function fileApi(root: string): Plugin {
       res.end(JSON.stringify({ root: path.basename(root), files: await listFiles(root) }));
     } else if (url.pathname === "/file" && req.method === "GET") {
       const file = await resolveInRoot(root, url.searchParams.get("path"));
+      const text = await fs.readFile(file, "utf8");
+      res.setHeader("x-mtime", String((await fs.stat(file)).mtimeMs));
       res.setHeader("content-type", "text/plain; charset=utf-8");
-      res.end(await fs.readFile(file, "utf8"));
+      res.end(text);
     } else if (url.pathname === "/file" && req.method === "PUT") {
       const file = await resolveInRoot(root, url.searchParams.get("path"));
+      const base = req.headers["x-base-mtime"];
+      if (!base) throw new HttpError(400, "Missing x-base-mtime header");
+      if (base !== "*" && String((await fs.stat(file)).mtimeMs) !== base) {
+        throw new HttpError(409, "The file changed on disk since it was opened");
+      }
       await fs.writeFile(file, await readBody(req), "utf8");
+      res.setHeader("x-mtime", String((await fs.stat(file)).mtimeMs));
       res.statusCode = 204;
       res.end();
     } else throw new HttpError(404, "Unknown endpoint");
