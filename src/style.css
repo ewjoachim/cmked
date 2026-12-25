@@ -67,6 +67,18 @@ body:not(.loaded) .doc-tools { display: none; }
 #doc hr::after { content: "⁂"; color: var(--muted); }
 #doc blockquote { margin: 0 0 1em; padding-left: 1.2em; border-left: 3px solid var(--line); color: color-mix(in srgb, var(--ink) 75%, var(--bg)); }
 #doc ul, #doc ol { margin: 0 0 1em; padding-left: 1.6em; }
+#doc ul.tight > li > p { margin: 0; }
+#doc pre { font: .8em/1.5 var(--mono); background: color-mix(in srgb, var(--ink) 5%, transparent); padding: .8em 1em; border-radius: 6px; overflow-x: auto; }
+#doc pre code { background: none; padding: 0; font-size: 1em; }
+#doc .img { color: var(--muted); font-style: italic; }
+#doc .fn-ref { font-size: .7em; line-height: 0; }
+#doc .fn-ref a { text-decoration: none; padding: 0 .15em; cursor: pointer; }
+#doc .fn-def { display: flex; gap: .6em; font-size: .88em; border-top: 1px solid var(--line); padding-top: .6em; margin-top: 1.4em; }
+#doc .fn-def + .fn-def { border-top: 0; margin-top: 0; }
+#doc .fn-def > .fn-label { color: var(--muted); min-width: 1.2em; }
+#doc .fn-def > p { margin: 0 0 .6em; }
+#doc .fn-def.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: var(--hl); } to { background: transparent; } }
 #doc code { font: .85em var(--mono); background: color-mix(in srgb, var(--ink) 7%, transparent); padding: .1em .3em; border-radius: 4px; }
 #doc a { color: var(--accent); }
 
@@ -79,7 +91,6 @@ body:not(.loaded) .doc-tools { display: none; }
 .cm { border-radius: 2px; transition: box-shadow .12s, background .12s; cursor: pointer; }
 .cm-ins { color: var(--ins); background: var(--ins-bg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .cm-del { color: var(--del); background: var(--del-bg); text-decoration: line-through; }
-.cm-sub > .cm-ins, .cm-sub > .cm-del { border-radius: 2px; }
 .cm-hl { background: var(--hl); color: inherit; }
 .cm-pin { display: inline-block; width: .62em; height: .62em; margin: 0 .12em; vertical-align: .55em; border-radius: 50% 50% 50% 1px; background: var(--hl-strong); }
 .cm.active, .cm.hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }

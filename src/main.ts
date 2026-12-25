@@ -1,17 +1,6 @@
 import "./style.css";
-import {
-  type Ann,
-  type Attrs,
-  type Block,
-  type Comment,
-  type Inline,
-  type Parsed,
-  applyResolution,
-  attrString,
-  diffMarkup,
-  isSuggestion,
-  parseDocument,
-} from "./parser";
+import { type Ann, type Attrs, type Comment, type Span, applyResolution, attrString, diffMarkup, isSuggestion } from "./critic";
+import { renderDocument } from "./render";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -41,10 +30,10 @@ let undoStack: string[] = [];
 let redoStack: string[] = [];
 let anns: Ann[] = [];
 let textMap = new WeakMap<Text, number>();
-let blockOfEl = new WeakMap<Element, Block>();
+let blocks = new WeakMap<Element, Span>();
 let active: number | null = null;
 let sourceMode = false;
-let frontOpen = false;
+const frontOpen = { value: false, onToggle: () => layout() };
 
 interface Composer {
   el: HTMLElement;
@@ -190,138 +179,13 @@ async function resolveConflict(path: string): Promise<void> {
 
 function render() {
   closeComposer();
-  const parsed = parseDocument(source);
-  anns = parsed.anns;
+  ({ anns, textMap, blocks } = renderDocument(source, doc, frontOpen));
   if (active != null && active >= anns.length) active = null;
-  renderDoc(parsed);
   margin.replaceChildren(...anns.map(cardFor));
   refreshActive();
   layout();
   updateChrome();
   if (dirty()) scheduleSave(0);
-}
-
-function renderDoc(parsed: Parsed) {
-  textMap = new WeakMap();
-  blockOfEl = new WeakMap();
-  const frag = document.createDocumentFragment();
-  if (parsed.front !== null) frag.append(renderFront(parsed.front));
-  let list: HTMLElement | null = null;
-  let quote: HTMLElement | null = null;
-  let quoteGroup = 0;
-  for (const blk of parsed.blocks) {
-    const el = h(blk.type === "h" ? (`h${blk.level}` as "h1") : blk.type);
-    if (blk.segs) {
-      el.dataset.block = "";
-      blockOfEl.set(el, blk);
-      renderInline(blk.nodes, el, blk);
-    }
-    let parent: Node = frag;
-    if (blk.type === "li") {
-      const tag = blk.ordered ? "ol" : "ul";
-      if (!list || list.tagName.toLowerCase() !== tag) frag.append((list = h(tag)));
-      parent = list;
-    } else list = null;
-    if (blk.quote) {
-      if (!quote || quoteGroup !== blk.quote) {
-        frag.append((quote = h("blockquote")));
-        quoteGroup = blk.quote;
-      }
-      parent = quote;
-    } else quote = null;
-    parent.appendChild(el);
-  }
-  doc.replaceChildren(frag);
-}
-
-function renderFront(text: string) {
-  const d = h("details", "front");
-  d.contentEditable = "false";
-  d.open = frontOpen;
-  d.append(h("summary", null, "Front matter"));
-  const dl = h("dl");
-  let dd: HTMLElement | null = null;
-  for (const line of text.split(/\r?\n/)) {
-    const m = /^([\w.-][\w .-]*?):\s*(.*)$/.exec(line);
-    if (m) dl.append(h("dt", null, m[1]), (dd = h("dd", null, m[2])));
-    else if (line.trim()) {
-      if (!dd) dl.append(h("dt"), (dd = h("dd")));
-      dd.textContent += (dd.textContent ? "\n" : "") + line;
-    }
-  }
-  d.append(dl);
-  d.addEventListener("toggle", () => {
-    frontOpen = d.open;
-    layout();
-  });
-  return d;
-}
-
-function renderInline(nodes: Inline[], parent: HTMLElement, blk: Block) {
-  for (const n of nodes) {
-    switch (n.t) {
-      case "text":
-        addText(parent, blk, n.a, n.b);
-        break;
-      case "code": {
-        const el = h("code");
-        addText(el, blk, n.a, n.b);
-        parent.append(el);
-        break;
-      }
-      case "em":
-      case "strong": {
-        const el = h(n.t);
-        renderInline(n.kids, el, blk);
-        parent.append(el);
-        break;
-      }
-      case "link": {
-        const el = h("a");
-        el.title = n.href;
-        if (!/^\s*(javascript|data|vbscript):/i.test(n.href)) el.href = n.href;
-        renderInline(n.kids, el, blk);
-        parent.append(el);
-        break;
-      }
-      case "ann":
-        parent.append(renderAnn(n.ann, blk));
-        break;
-    }
-  }
-}
-
-function renderAnn(a: Ann, blk: Block): HTMLElement {
-  let el: HTMLElement;
-  if (a.t === "sub") {
-    el = h("span", "cm cm-sub");
-    const del = h("span", "cm-del");
-    const ins = h("span", "cm-ins");
-    renderInline(a.oldKids, del, blk);
-    renderInline(a.newKids, ins, blk);
-    el.append(del, ins);
-  } else if (a.t === "com") {
-    el = h("span", "cm cm-pin");
-    el.contentEditable = "false";
-  } else {
-    el = a.t === "hl" ? h("mark", "cm cm-hl") : h("span", "cm cm-" + a.t);
-    renderInline(a.kids, el, blk);
-  }
-  el.dataset.ann = String(a.id);
-  return el;
-}
-
-function addText(parent: HTMLElement, blk: Block, a: number, b: number) {
-  const { C, M } = blk;
-  let s = a;
-  for (let i = a + 1; i <= b; i++) {
-    if (i === b || M[i] !== M[i - 1] + 1) {
-      const t = document.createTextNode(C.slice(s, i));
-      textMap.set(t, M[s]);
-      parent.append(t);
-      s = i;
-    }
-  }
 }
 
 /* ---------- margin cards ---------- */
@@ -379,12 +243,13 @@ function cardFor(a: Ann) {
   act.append(h("span", "grow"), btn("Reply", "reply-btn", () => openReply(c, a)));
   c.append(act);
   c.addEventListener("click", () => setActive(a.id, true));
-  c.addEventListener("mouseenter", () => anchorOf(a.id)?.classList.add("hover"));
-  c.addEventListener("mouseleave", () => anchorOf(a.id)?.classList.remove("hover"));
+  c.addEventListener("mouseenter", () => piecesOf(a.id).forEach(el => el.classList.add("hover")));
+  c.addEventListener("mouseleave", () => piecesOf(a.id).forEach(el => el.classList.remove("hover")));
   return c;
 }
 
 const anchorOf = (id: number | string | undefined) => doc.querySelector<HTMLElement>(`[data-ann="${id}"]`);
+const piecesOf = (id: number) => doc.querySelectorAll<HTMLElement>(`[data-ann="${id}"]`);
 
 function layout() {
   if (layoutEl.hidden) return;
@@ -422,7 +287,7 @@ function refreshActive() {
   doc.querySelectorAll(".cm.active").forEach(el => el.classList.remove("active"));
   margin.querySelectorAll(".card.active:not(.composer)").forEach(el => el.classList.remove("active"));
   if (active == null) return;
-  anchorOf(active)?.classList.add("active");
+  piecesOf(active).forEach(el => el.classList.add("active"));
   margin.querySelector(`.card[data-ann="${active}"]`)?.classList.add("active");
 }
 
@@ -492,10 +357,9 @@ function getSelected(): Selected | { error: string } | null {
   const r = sel.getRangeAt(0);
   if (!doc.contains(r.startContainer)) return null;
   const b1 = blockEl(r.startContainer);
-  const blk = b1 && blockOfEl.get(b1);
-  if (!blk?.M.length) return null;
-  const bS = blk.M[0];
-  const bE = blk.M[blk.M.length - 1] + 1;
+  const bounds = b1 && blocks.get(b1);
+  if (!bounds) return null;
+  const [bS, bE] = bounds;
   let s = pointToSource(r.startContainer, r.startOffset, false);
   let e = r.collapsed ? s : pointToSource(r.endContainer, r.endOffset, true);
   if (s == null || e == null) return null;
@@ -869,6 +733,15 @@ doc.addEventListener("mousedown", () => {
   if (composer && (!composer.ta.value.trim() || composer.ta.value === composer.initial)) closeComposer();
 });
 doc.addEventListener("click", e => {
+  const ref = (e.target as Element).closest<HTMLAnchorElement>(".fn-ref a");
+  if (ref) {
+    e.preventDefault();
+    const def = doc.querySelector(`#${CSS.escape(ref.hash.slice(1))}`);
+    def?.scrollIntoView({ block: "center", behavior: "smooth" });
+    def?.classList.remove("flash");
+    requestAnimationFrame(() => def?.classList.add("flash"));
+    return;
+  }
   const a = (e.target as Element).closest<HTMLElement>("[data-ann]");
   setActive(a ? Number(a.dataset.ann) : null);
 });
