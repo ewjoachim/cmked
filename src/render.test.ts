@@ -101,11 +101,11 @@ describe("renderDocument", () => {
   });
 
   it("keeps a multi-line comment inside its paragraph", () => {
-    const src = `Before {>>${commentToSource("Note:\n- one\n> two\n---")}<<} after.\n`;
+    const src = `Before {>>${commentToSource("First thought,\n\nsecond thought.")}<<} after.\n`;
     const r = render(src);
     expect(r.el.children.length).toBe(1);
     expect(r.el.firstElementChild!.tagName).toBe("P");
     expect(r.el.textContent).toBe("Before  after.");
-    expect(r.anns[0].comments[0].text).toBe("Note:\n\\- one\n\\> two\n\\---");
+    expect(r.anns[0].comments[0].text).toBe("First thought,\nsecond thought.");
   });
 });

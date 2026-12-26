@@ -6,7 +6,6 @@ import {
   type Span,
   applyResolution,
   attrString,
-  commentFromSource,
   commentToSource,
   diffMarkup,
   isSuggestion,
@@ -243,7 +242,7 @@ function cardFor(a: Ann) {
   for (const com of a.comments) {
     const row = h("div", "comment");
     const meta = metaRow(com.attrs);
-    const text = h("div", "text", commentFromSource(com.text));
+    const text = h("div", "text", com.text);
     meta.append(h("span", "grow"), btn("Edit", "edit-btn", () => editComment(row, text, com, a)));
     row.append(meta, text);
     c.append(row);
@@ -559,7 +558,7 @@ function editComment(row: HTMLElement, text: HTMLElement, com: Comment, a: Ann) 
   if (existing) return existing.focus();
   const ta = h("textarea");
   ta.rows = 1;
-  ta.value = commentFromSource(com.text);
+  ta.value = com.text;
   const close = () => {
     ta.remove();
     text.hidden = false;
