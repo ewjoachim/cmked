@@ -9,8 +9,10 @@ import {
   commentToSource,
   diffMarkup,
   isSuggestion,
+  scanCritic,
 } from "./critic";
-import { renderDocument } from "./render";
+import * as gl from "./gitlab";
+import { literalRanges, parseMarkdown, renderDocument } from "./render";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -65,82 +67,279 @@ interface Selected {
 const loaded = () => currentPath !== null;
 const dirty = () => loaded() && source !== saved;
 
-/* ---------- server ---------- */
+/* ---------- GitLab: routing, screens, saving ---------- */
 
-class ApiError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
+const AUTOSAVE_MS = 10_000;
+const isMarkdown = (p: string) => /\.(md|markdown|mdown|txt)$/i.test(p);
+
+let project: gl.Project | null = null;
+let branch: string | null = null;
+let files: gl.TreeEntry[] = [];
+let lastCommit = "";
+
+interface Route {
+  p?: string;
+  b?: string;
+  f?: string;
+}
+
+function readRoute(): Route {
+  const q = new URLSearchParams(location.hash.slice(1));
+  return { p: q.get("p") ?? undefined, b: q.get("b") ?? undefined, f: q.get("f") ?? undefined };
+}
+
+function go(r: Route) {
+  const q = new URLSearchParams();
+  for (const k of ["p", "b", "f"] as const) if (r[k]) q.set(k, r[k]);
+  location.hash = q.toString();
+}
+
+function showHome(title: string, hint: string, ...body: Node[]) {
+  closeComposer();
+  hideSelbar();
+  setSourceMode(false);
+  currentPath = null;
+  source = saved = "";
+  anns = [];
+  layoutEl.hidden = true;
+  filesPop.hidden = true;
+  document.body.classList.remove("loaded");
+  $("#home").hidden = false;
+  $("#home-title").textContent = title;
+  $("#home-hint").textContent = hint;
+  $("#home-body").replaceChildren(...body);
+  updateChrome();
+}
+
+function link(label: string, fn: () => void) {
+  const b = h("button", "link", label);
+  b.addEventListener("click", fn);
+  return b;
+}
+
+function listOf<T>(items: T[], label: (it: T) => string | Node[], onPick: (it: T) => void, empty: string, current?: (it: T) => boolean) {
+  const list = h("div", "file-list");
+  if (!items.length) list.append(h("div", "none", empty));
+  for (const it of items) {
+    const b = h("button", current?.(it) ? "current" : null);
+    const l = label(it);
+    if (typeof l === "string") b.textContent = l;
+    else b.append(...l);
+    b.addEventListener("click", () => onPick(it));
+    list.append(b);
   }
+  return list;
 }
 
-async function api(url: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch("/api" + url, { ...init, headers: { "x-cmked": "1", ...init.headers } });
-  if (!res.ok) throw new ApiError(res.status, (await res.text()) || res.statusText);
-  return res;
+function signInScreen() {
+  if (!gl.configured()) return showHome("cmked", "This build has no GitLab application ID (VITE_GITLAB_CLIENT_ID), so it can't sign in.");
+  const b = h("button", "primary", "Sign in with GitLab");
+  b.addEventListener("click", () => void gl.signIn(location.hash));
+  showHome("cmked", "Review Markdown files in a GitLab repository. Comments and suggestions are saved in the files as CriticMarkup, committed to a branch.", b);
 }
 
-const fileUrl = (path: string) => "/file?path=" + encodeURIComponent(path);
+async function projectsScreen() {
+  showHome("Projects", "Loading your projects…");
+  const projects = await gl.listProjects();
+  const signOut = link("Sign out", () => {
+    gl.signOut();
+    go({});
+    void route();
+  });
+  showHome(
+    "Projects",
+    "Pick the repository to review. Only projects you can push to are listed.",
+    listOf(projects, p => p.name_with_namespace, p => go({ p: p.path_with_namespace }), "No projects you can push to."),
+    h("div", "home-links"),
+  );
+  $("#home-body .home-links").append(signOut);
+}
 
-async function refreshFiles() {
-  try {
-    const { root, files } = (await (await api("/files")).json()) as { root: string; files: string[] };
-    $("#folder-name").textContent = root;
-    for (const list of [$("#empty-files"), filesPop]) {
-      list.replaceChildren();
-      if (!files.length) list.append(h("div", "none", "No Markdown files in this folder."));
-      for (const f of files) {
-        const slash = f.lastIndexOf("/") + 1;
-        const b = h("button", f === currentPath ? "current" : null);
-        b.append(h("span", "dir", f.slice(0, slash)), f.slice(slash));
-        b.addEventListener("click", () => {
-          filesPop.hidden = true;
-          void openPath(f);
-        });
-        list.append(b);
-      }
+async function branchesScreen(p: gl.Project) {
+  showHome(p.name_with_namespace, "Loading branches…");
+  const branches = (await gl.listBranches(p)).sort(
+    (x, y) => Number(y.default) - Number(x.default) || y.commit.committed_date.localeCompare(x.commit.committed_date),
+  );
+  const base = p.default_branch ?? branches[0]?.name;
+  const form = h("form", "new-branch");
+  const input = h("input");
+  input.placeholder = "new-branch-name";
+  input.required = true;
+  const create = h("button", "primary", base ? `Create from ${base}` : "Create");
+  form.append(input, create);
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!base) return toast("This repository has no branch to start from.");
+    create.disabled = true;
+    try {
+      const made = await gl.createBranch(p, input.value.trim(), base);
+      go({ p: p.path_with_namespace, b: made.name });
+    } catch (err) {
+      toast("Could not create the branch: " + (err as Error).message);
+      create.disabled = false;
     }
-  } catch (err) {
-    toast("Could not list files: " + (err as Error).message);
+  });
+  showHome(
+    p.name_with_namespace,
+    "Pick the branch to review on, or start a new one. Each save is a commit on that branch; open the merge request on GitLab when you're ready.",
+    form,
+    listOf(
+      branches,
+      br => [document.createTextNode(br.name), ...(br.default ? [h("span", "dir", "  default")] : [])],
+      br => go({ p: p.path_with_namespace, b: br.name }),
+      "No branches yet.",
+    ),
+    h("div", "home-links"),
+  );
+  $("#home-body .home-links").append(link("← Projects", () => go({})));
+}
+
+/* unresolved-card counts per file, cached by blob id */
+const countCache: Record<string, number> = JSON.parse(pref.get("counts") ?? "{}");
+const countCards = (text: string) => scanCritic(text, literalRanges(parseMarkdown(text))).length;
+
+async function fillCounts(lists: HTMLElement[]) {
+  const todo = files.filter(f => countCache[f.id] === undefined);
+  let next = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const f = todo[next++];
+      try {
+        countCache[f.id] = countCards(await gl.readBlob(project!, f.id));
+      } catch {}
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  pref.set("counts", JSON.stringify(countCache));
+  for (const list of lists) {
+    for (const el of list.querySelectorAll<HTMLElement>("[data-path]")) {
+      const f = files.find(x => x.path === el.dataset.path)!;
+      const n = f.path === currentPath ? anns.length : countCache[f.id];
+      el.querySelector(".count")!.textContent = n ? String(n) : "";
+    }
   }
 }
 
-async function fetchFile(path: string) {
-  const res = await api(fileUrl(path));
-  return { text: await res.text(), mtime: res.headers.get("x-mtime") ?? "*" };
+function fileList() {
+  const list = listOf(
+    files,
+    f => {
+      const slash = f.path.lastIndexOf("/") + 1;
+      return [h("span", "dir", f.path.slice(0, slash)), document.createTextNode(f.path.slice(slash)), h("span", "count")];
+    },
+    f => {
+      filesPop.hidden = true;
+      go({ p: project!.path_with_namespace, b: branch!, f: f.path });
+    },
+    "No Markdown files on this branch.",
+    f => f.path === currentPath,
+  );
+  [...list.children].forEach((el, i) => files[i] && ((el as HTMLElement).dataset.path = files[i].path));
+  return list;
 }
 
-async function openPath(path: string) {
-  if (path === currentPath) return;
-  await flushSave();
-  if (dirty() && !confirm(`${currentPath} could not be saved. Discard your changes to it?`)) return;
-  let file: { text: string; mtime: string };
+async function loadFiles() {
+  files = (await gl.listTree(project!, branch!))
+    .filter(e => e.type === "blob" && isMarkdown(e.path))
+    .sort((x, y) => x.path.localeCompare(y.path, undefined, { numeric: true }));
+}
+
+async function filesScreen() {
+  showHome(`${project!.name_with_namespace} · ${branch}`, "Loading files…");
+  await loadFiles();
+  const list = fileList();
+  showHome(`${project!.name_with_namespace} · ${branch}`, "Pick a file to review. The number is how many comments and suggestions it has.", list, h("div", "home-links"));
+  $("#home-body .home-links").append(
+    link("← Branches", () => go({ p: project!.path_with_namespace })),
+    link("Merge request ↗", () => void openMergeRequest()),
+  );
+  void fillCounts([list]);
+}
+
+async function openMergeRequest() {
+  const tab = open("about:blank");
   try {
-    file = await fetchFile(path);
+    const url = await gl.mergeRequestUrl(project!, branch!);
+    if (tab) tab.location.href = url;
+    else location.assign(url);
   } catch (err) {
-    return toast(`Could not open ${path}: ${(err as Error).message}`);
+    tab?.close();
+    toast("Could not find the merge request: " + (err as Error).message);
+  }
+}
+
+async function openFile(path: string) {
+  let file: gl.FileVersion;
+  try {
+    file = await gl.readFile(project!, branch!, path);
+  } catch (err) {
+    toast(`Could not open ${path}: ${(err as Error).message}`);
+    return go({ p: project!.path_with_namespace, b: branch! });
   }
   source = saved = file.text;
-  mtime = file.mtime;
+  lastCommit = file.lastCommit;
   currentPath = path;
   undoStack = [];
   redoStack = [];
   active = null;
-  history.replaceState(null, "", "#" + encodeURIComponent(path));
   document.body.classList.add("loaded");
-  $("#empty").hidden = true;
+  $("#home").hidden = true;
   setSourceMode(false);
   layoutEl.hidden = false;
   alignY = null;
   render();
   setScroll(docPane, 0);
   syncFrom(docPane);
+  if (!files.length) await loadFiles().catch(() => {});
 }
 
-let mtime = "*";
+let shown: Route | null = null;
+
+/** Returns false if the user chose to stay because the current file has unsaved changes. */
+async function leaveFile(): Promise<boolean> {
+  if (!dirty()) return true;
+  if (!confirm(`${currentPath} has unsaved changes. Save them before leaving?`)) return false;
+  await flushSave();
+  return !dirty();
+}
+
+async function route() {
+  const r = readRoute();
+  if (shown && r.p === shown.p && r.b === shown.b && r.f === shown.f && (!r.f || currentPath === r.f)) return;
+  if (currentPath && !(await leaveFile())) {
+    history.replaceState(null, "", "#" + new URLSearchParams(Object.entries(shown ?? {}).filter(([, v]) => v)).toString());
+    return;
+  }
+  shown = r;
+  if (!gl.signedIn()) return signInScreen();
+  try {
+    if (!r.p) return await projectsScreen();
+    if (project?.path_with_namespace !== r.p) {
+      project = await gl.getProject(r.p);
+      files = [];
+    }
+    if (!r.b) return await branchesScreen(project);
+    if (branch !== r.b) {
+      branch = r.b;
+      files = [];
+    }
+    if (!r.f) return await filesScreen();
+    await openFile(r.f);
+  } catch (err) {
+    if (err instanceof gl.ApiError && err.status === 401) return signInScreen();
+    toast((err as Error).message);
+  }
+}
+
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let saving: Promise<void> = Promise.resolve();
+let savingNow = false;
+const autosave = () => pref.get("autosave") === "1";
+
+function changed() {
+  updateChrome();
+  if (autosave()) scheduleSave(AUTOSAVE_MS);
+}
 
 function scheduleSave(delay: number) {
   clearTimeout(saveTimer);
@@ -155,32 +354,38 @@ function flushSave(): Promise<void> {
 
 async function saveNow(force: boolean): Promise<void> {
   const path = currentPath;
-  if (!path || !dirty()) return;
+  if (!path || !dirty() || !project || !branch) return;
   const text = source;
+  savingNow = true;
+  updateChrome();
   try {
-    const res = await api(fileUrl(path), { method: "PUT", body: text, headers: { "x-base-mtime": force ? "*" : mtime } });
+    if (force) lastCommit = (await gl.readFile(project, branch, path)).lastCommit;
+    const commit = await gl.commitFile(project, branch, path, text, lastCommit, `Review notes on ${path}`);
     if (path !== currentPath) return;
-    mtime = res.headers.get("x-mtime") ?? "*";
+    lastCommit = commit;
     saved = text;
-    updateChrome();
+    files = [];
   } catch (err) {
-    if (err instanceof ApiError && err.status === 409) return resolveConflict(path);
+    if (gl.isConflict(err)) return resolveConflict(path);
     toast("Could not save: " + (err as Error).message);
+  } finally {
+    savingNow = false;
+    updateChrome();
   }
 }
 
 async function resolveConflict(path: string): Promise<void> {
   const overwrite = confirm(
-    `${path} changed on disk since you opened it.\n\n` +
-      "OK: overwrite it with your version.\n" +
-      "Cancel: load the version on disk (undo brings yours back).",
+    `${path} was changed on ${branch} since you opened it.\n\n` +
+      "OK: commit your version over it.\n" +
+      "Cancel: load the latest version (undo brings yours back).",
   );
   if (overwrite) return saveNow(true);
   try {
-    const file = await fetchFile(path);
+    const file = await gl.readFile(project!, branch!, path);
     pushUndo();
     source = saved = file.text;
-    mtime = file.mtime;
+    lastCommit = file.lastCommit;
     active = null;
     if (sourceMode) srcTa.value = source;
     else render();
@@ -199,7 +404,7 @@ function render() {
   refreshActive();
   layout();
   updateChrome();
-  if (dirty()) scheduleSave(0);
+  if (dirty()) changed();
 }
 
 /* ---------- margin cards ---------- */
@@ -742,8 +947,22 @@ function updateSelbar() {
 
 function updateChrome() {
   document.title = (dirty() ? "• " : "") + (currentPath ? currentPath + " — " : "") + "cmked";
-  $("#fname").textContent = currentPath ?? "";
+  const crumbs: Node[] = [];
+  const sepr = () => h("span", "sepr", "›");
+  if (project && shown?.p) {
+    crumbs.push(link(project.path_with_namespace, () => go({})));
+    if (branch && shown.b) {
+      crumbs.push(sepr(), link(branch, () => go({ p: project!.path_with_namespace })));
+      if (currentPath) crumbs.push(sepr(), link(currentPath, () => void toggleFiles()));
+    }
+  }
+  $("#crumbs").replaceChildren(...crumbs);
+  $("#crumbs .link:last-child")?.classList.toggle("file", !!currentPath);
+  document.body.classList.toggle("on-branch", !!(project && branch && shown?.b));
   $("#dirty").hidden = !dirty();
+  const saveBtn = $<HTMLButtonElement>("#btn-save");
+  saveBtn.disabled = !dirty() || savingNow;
+  saveBtn.textContent = savingNow ? "Saving…" : dirty() ? "Save" : "Saved";
   const ns = anns.filter(isSuggestion).length;
   const nc = anns.length - ns;
   $("#counts").textContent = `${ns} suggestion${ns === 1 ? "" : "s"} · ${nc} comment${nc === 1 ? "" : "s"}`;
@@ -874,12 +1093,18 @@ addEventListener("resize", () => {
 });
 
 async function toggleFiles() {
-  if (!filesPop.hidden) {
+  if (!filesPop.hidden || !project || !branch) {
     filesPop.hidden = true;
     return;
   }
-  await refreshFiles();
+  try {
+    if (!files.length) await loadFiles();
+  } catch (err) {
+    return toast("Could not list files: " + (err as Error).message);
+  }
+  filesPop.replaceChildren(fileList());
   filesPop.hidden = false;
+  void fillCounts([filesPop]);
 }
 
 document.addEventListener("mousedown", e => {
@@ -917,11 +1142,19 @@ addEventListener("keydown", e => {
 
 srcTa.addEventListener("input", () => {
   source = srcTa.value;
-  updateChrome();
-  scheduleSave(800);
+  changed();
 });
 
 $("#btn-open").addEventListener("click", () => void toggleFiles());
+$("#btn-mr").addEventListener("click", () => void openMergeRequest());
+$("#btn-save").addEventListener("click", () => void flushSave());
+const autosaveBox = $<HTMLInputElement>("#autosave");
+autosaveBox.checked = autosave();
+autosaveBox.addEventListener("change", () => {
+  pref.set("autosave", autosaveBox.checked ? "1" : "0");
+  if (autosaveBox.checked && dirty()) scheduleSave(AUTOSAVE_MS);
+  else clearTimeout(saveTimer);
+});
 $("#btn-undo").addEventListener("click", undo);
 $("#btn-redo").addEventListener("click", redo);
 $("#btn-accept-all").addEventListener("click", () => resolveAll(true));
@@ -946,5 +1179,14 @@ addEventListener("beforeunload", e => {
 
 applyPrefs();
 updateChrome();
-await refreshFiles();
-if (location.hash.length > 1) await openPath(decodeURIComponent(location.hash.slice(1)));
+try {
+  const back = await gl.completeSignIn();
+  if (back !== null) {
+    history.replaceState(null, "", location.pathname + back);
+    if (pref.get("name") === null) gl.currentUser().then(u => pref.get("name") === null && pref.set("name", u.name), () => {});
+  }
+} catch (err) {
+  toast((err as Error).message);
+}
+addEventListener("hashchange", () => void route());
+await route();
