@@ -274,19 +274,24 @@ const cardY = new Map<HTMLElement, number>();
 const expected = new Map<HTMLElement, number>();
 const readingLine = () => alignY ?? docPane.clientHeight * 0.4;
 
-/** Tangents for a monotone cubic (Fritsch–Carlson) through `marks`, so scroll speed changes smoothly between cards. */
-let slopes: number[] = [1];
+/**
+ * The margin's lead over the text (margin y − doc y) never decreases. It is interpolated with a monotone
+ * cubic (Fritsch–Carlson), so the margin speeds up smoothly and never scrolls slower than the text.
+ */
+let slopes: number[] = [0];
 
 function computeSlopes() {
   const n = marks.length;
-  const d = marks.slice(1).map((m, i) => (m[1] - marks[i][1]) / (m[0] - marks[i][0]));
-  slopes = marks.map((_, i) => (i === 0 ? (d[0] ?? 1) : i === n - 1 ? d[n - 2] : 2 / (1 / d[i - 1] + 1 / d[i])));
+  const lead = marks.map(([x, y]) => y - x);
+  const d = marks.slice(1).map((m, i) => (lead[i + 1] - lead[i]) / (m[0] - marks[i][0]));
+  slopes = marks.map((_, i) => (i === 0 ? (d[0] ?? 0) : i === n - 1 ? d[n - 2] : d[i - 1] && d[i] ? 2 / (1 / d[i - 1] + 1 / d[i]) : 0));
 }
 
 function curve(i: number, x: number) {
   const [x0, y0] = marks[i], [x1, y1] = marks[i + 1];
+  const l0 = y0 - x0, l1 = y1 - x1;
   const h = x1 - x0, t = (x - x0) / h, t2 = t * t, t3 = t2 * t;
-  return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * slopes[i] + (3 * t2 - 2 * t3) * y1 + (t3 - t2) * h * slopes[i + 1];
+  return x + (2 * t3 - 3 * t2 + 1) * l0 + (t3 - 2 * t2 + t) * h * slopes[i] + (3 * t2 - 2 * t3) * l1 + (t3 - t2) * h * slopes[i + 1];
 }
 
 /** Doc y → margin y (from = 0) or margin y → doc y (from = 1). */
@@ -319,10 +324,21 @@ function syncFrom(src: HTMLElement) {
   setScroll(fromDoc ? marginPane : docPane, mapY(src.scrollTop + line, fromDoc ? 0 : 1) - line);
 }
 
+const lastTop = new Map<HTMLElement, number>();
+
 function onPaneScroll(pane: HTMLElement) {
   const e = expected.get(pane);
   expected.delete(pane);
-  if (e === undefined || Math.abs(pane.scrollTop - e) >= 1) syncFrom(pane);
+  const moved = Math.abs(pane.scrollTop - (lastTop.get(pane) ?? pane.scrollTop));
+  lastTop.set(pane, pane.scrollTop);
+  if (e === undefined || Math.abs(pane.scrollTop - e) >= 1) {
+    if (alignY != null) {
+      const home = docPane.clientHeight * 0.4;
+      alignY = home + (alignY - home) * Math.exp(-moved / 100);
+      if (Math.abs(alignY - home) < 1) alignY = null;
+    }
+    syncFrom(pane);
+  }
   if (!selbar.hidden) updateSelbar();
 }
 
@@ -341,17 +357,20 @@ function layout() {
     }
     items.push({ card, t, key: isComposer || (active != null && card.dataset.ann === String(active)), y: 0 });
   }
-  items.sort((x, y) => x.t - y.t || Number(y.key) - Number(x.key));
+  items.sort((x, y) => x.t - y.t || Number(!!composer && y.card === composer.el) - Number(!!composer && x.card === composer.el));
   const GAP = 8;
   let end = -Infinity;
+  let prev: { t: number; y: number } | null = null;
   cardY.clear();
   for (const it of items) {
-    it.y = Math.max(it.t, end);
+    it.y = prev ? Math.max(end, prev.y + it.t - prev.t) : it.t;
+    prev = it;
     end = it.y + it.card.offsetHeight + GAP;
     it.card.style.top = it.y - origin + "px";
     cardY.set(it.card, it.y);
   }
-  margin.style.height = Math.max(end + innerHeight * 0.45, docPane.scrollHeight) - origin + "px";
+  const lead = prev ? prev.y - prev.t : 0;
+  margin.style.height = Math.max(end + innerHeight * 0.45, docPane.scrollHeight + lead) - origin + "px";
   marks = [[0, 0]];
   for (let i = 0; i < items.length; i++) {
     const group = items.filter(it => it.t === items[i].t);
