@@ -274,15 +274,36 @@ const cardY = new Map<HTMLElement, number>();
 const expected = new Map<HTMLElement, number>();
 const readingLine = () => alignY ?? docPane.clientHeight * 0.4;
 
+/** Tangents for a monotone cubic (Fritsch–Carlson) through `marks`, so scroll speed changes smoothly between cards. */
+let slopes: number[] = [1];
+
+function computeSlopes() {
+  const n = marks.length;
+  const d = marks.slice(1).map((m, i) => (m[1] - marks[i][1]) / (m[0] - marks[i][0]));
+  slopes = marks.map((_, i) => (i === 0 ? (d[0] ?? 1) : i === n - 1 ? d[n - 2] : 2 / (1 / d[i - 1] + 1 / d[i])));
+}
+
+function curve(i: number, x: number) {
+  const [x0, y0] = marks[i], [x1, y1] = marks[i + 1];
+  const h = x1 - x0, t = (x - x0) / h, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * slopes[i] + (3 * t2 - 2 * t3) * y1 + (t3 - t2) * h * slopes[i + 1];
+}
+
+/** Doc y → margin y (from = 0) or margin y → doc y (from = 1). */
 function mapY(y: number, from: 0 | 1) {
-  const to = from ? 0 : 1;
-  let prev = marks[0];
-  if (y <= prev[from]) return prev[to] + y - prev[from];
-  for (const m of marks.slice(1)) {
-    if (y <= m[from]) return prev[to] + ((y - prev[from]) / (m[from] - prev[from])) * (m[to] - prev[to]);
-    prev = m;
+  const n = marks.length;
+  if (y <= marks[0][from]) return marks[0][1 - from] + y - marks[0][from];
+  if (y >= marks[n - 1][from]) return marks[n - 1][1 - from] + y - marks[n - 1][from];
+  let i = 0;
+  while (marks[i + 1][from] < y) i++;
+  if (from === 0) return curve(i, y);
+  let lo = marks[i][0], hi = marks[i + 1][0];
+  for (let k = 0; k < 40; k++) {
+    const mid = (lo + hi) / 2;
+    if (curve(i, mid) < y) lo = mid;
+    else hi = mid;
   }
-  return prev[to] + y - prev[from];
+  return (lo + hi) / 2;
 }
 
 function setScroll(pane: HTMLElement, top: number) {
@@ -342,6 +363,7 @@ function layout() {
   const last = marks[marks.length - 1];
   const tail: [number, number] = [docPane.scrollHeight, marginPane.scrollHeight];
   if (tail[0] > last[0] && tail[1] > last[1]) marks.push(tail);
+  computeSlopes();
   syncFrom(docPane);
   expected.set(docPane, docPane.scrollTop);
 }
