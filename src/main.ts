@@ -24,6 +24,8 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string | null, t
 const doc = $("#doc");
 const margin = $("#margin");
 const layoutEl = $("#layout");
+const docPane = $("#doc-pane");
+const marginPane = $("#margin-pane");
 const srcTa = $<HTMLTextAreaElement>("#source");
 const selbar = $("#selbar");
 const filesPop = $("#files-pop");
@@ -130,8 +132,10 @@ async function openPath(path: string) {
   $("#empty").hidden = true;
   setSourceMode(false);
   layoutEl.hidden = false;
+  alignY = null;
   render();
-  scrollTo(0, 0);
+  setScroll(docPane, 0);
+  syncFrom(docPane);
 }
 
 let mtime = "*";
@@ -252,7 +256,7 @@ function cardFor(a: Ann) {
   else act.append(btn("✓ Resolve", "ok", () => resolve(a, true), "Remove this comment thread"));
   act.append(h("span", "grow"), btn("Reply", "reply-btn", () => openReply(c, a)));
   c.append(act);
-  c.addEventListener("click", () => setActive(a.id, true));
+  c.addEventListener("click", () => active !== a.id && setActive(a.id, { el: c, pane: marginPane }));
   c.addEventListener("mouseenter", () => piecesOf(a.id).forEach(el => el.classList.add("hover")));
   c.addEventListener("mouseleave", () => piecesOf(a.id).forEach(el => el.classList.remove("hover")));
   return c;
@@ -261,36 +265,85 @@ function cardFor(a: Ann) {
 const anchorOf = (id: number | string | undefined) => doc.querySelector<HTMLElement>(`[data-ann="${id}"]`);
 const piecesOf = (id: number) => doc.querySelectorAll<HTMLElement>(`[data-ann="${id}"]`);
 
+const contentY = (pane: HTMLElement, el: Element) => el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+
+/** Pairs of (doc y, margin y) in pane-content pixels; scrolling interpolates between them to keep both panes aligned at the reading line. */
+let marks: [number, number][] = [[0, 0]];
+let alignY: number | null = null;
+const cardY = new Map<HTMLElement, number>();
+const expected = new Map<HTMLElement, number>();
+const readingLine = () => alignY ?? docPane.clientHeight * 0.4;
+
+function mapY(y: number, from: 0 | 1) {
+  const to = from ? 0 : 1;
+  let prev = marks[0];
+  if (y <= prev[from]) return prev[to] + y - prev[from];
+  for (const m of marks.slice(1)) {
+    if (y <= m[from]) return prev[to] + ((y - prev[from]) / (m[from] - prev[from])) * (m[to] - prev[to]);
+    prev = m;
+  }
+  return prev[to] + y - prev[from];
+}
+
+function setScroll(pane: HTMLElement, top: number) {
+  const max = pane.scrollHeight - pane.clientHeight;
+  top = Math.min(max, Math.max(0, top));
+  if (Math.abs(pane.scrollTop - top) >= 1) pane.scrollTop = top;
+  expected.set(pane, pane.scrollTop);
+}
+
+function syncFrom(src: HTMLElement) {
+  const line = readingLine();
+  const fromDoc = src === docPane;
+  setScroll(fromDoc ? marginPane : docPane, mapY(src.scrollTop + line, fromDoc ? 0 : 1) - line);
+}
+
+function onPaneScroll(pane: HTMLElement) {
+  const e = expected.get(pane);
+  expected.delete(pane);
+  if (e === undefined || Math.abs(pane.scrollTop - e) >= 1) syncFrom(pane);
+  if (!selbar.hidden) updateSelbar();
+}
+
 function layout() {
   if (layoutEl.hidden) return;
-  const base = margin.getBoundingClientRect().top;
-  const items: { card: HTMLElement; top: number; h: number; y: number }[] = [];
+  const origin = contentY(marginPane, margin);
+  const items: { card: HTMLElement; t: number; key: boolean; y: number }[] = [];
   for (const card of margin.children as HTMLCollectionOf<HTMLElement>) {
-    let top: number;
-    if (composer && card === composer.el) top = composer.top;
+    const isComposer = !!composer && card === composer.el;
+    let t: number;
+    if (isComposer) t = composer!.top;
     else {
       const anchor = anchorOf(card.dataset.ann);
       if (!anchor) continue;
-      top = anchor.getBoundingClientRect().top - base;
+      t = contentY(docPane, anchor);
     }
-    items.push({ card, top, h: card.offsetHeight, y: 0 });
+    items.push({ card, t, key: isComposer || (active != null && card.dataset.ann === String(active)), y: 0 });
   }
-  if (!items.length) return;
-  items.sort((x, y) => x.top - y.top);
+  items.sort((x, y) => x.t - y.t || Number(y.key) - Number(x.key));
   const GAP = 8;
-  const ai = items.findIndex(it => (composer ? it.card === composer.el : active != null && it.card.dataset.ann === String(active)));
-  const pivot = Math.max(ai, 0);
-  let y = ai < 0 ? -Infinity : items[ai].top;
-  for (let i = pivot; i < items.length; i++) {
-    items[i].y = Math.max(items[i].top, y);
-    y = items[i].y + items[i].h + GAP;
+  let end = -Infinity;
+  cardY.clear();
+  for (const it of items) {
+    it.y = Math.max(it.t, end);
+    end = it.y + it.card.offsetHeight + GAP;
+    it.card.style.top = it.y - origin + "px";
+    cardY.set(it.card, it.y);
   }
-  y = items[pivot].y;
-  for (let i = pivot - 1; i >= 0; i--) {
-    items[i].y = Math.min(items[i].top, y - GAP - items[i].h);
-    y = items[i].y;
+  margin.style.height = Math.max(end + innerHeight * 0.45, docPane.scrollHeight) - origin + "px";
+  marks = [[0, 0]];
+  for (let i = 0; i < items.length; i++) {
+    const group = items.filter(it => it.t === items[i].t);
+    const pick = group.find(it => it.key) ?? group[0];
+    const last = marks[marks.length - 1];
+    if (pick.t > last[0] && pick.y > last[1]) marks.push([pick.t, pick.y]);
+    i += group.length - 1;
   }
-  for (const it of items) it.card.style.top = it.y + "px";
+  const last = marks[marks.length - 1];
+  const tail: [number, number] = [docPane.scrollHeight, marginPane.scrollHeight];
+  if (tail[0] > last[0] && tail[1] > last[1]) marks.push(tail);
+  syncFrom(docPane);
+  expected.set(docPane, docPane.scrollTop);
 }
 
 function refreshActive() {
@@ -301,15 +354,17 @@ function refreshActive() {
   margin.querySelector(`.card[data-ann="${active}"]`)?.classList.add("active");
 }
 
-function setActive(id: number | null, reveal = false) {
+/** `from` is the element the user clicked: it stays put and the other pane scrolls to meet it. */
+function setActive(id: number | null, from?: { el: Element; pane: HTMLElement }) {
   if (id != null && composer) closeComposer();
   active = id;
+  if (from) alignY = from.el.getBoundingClientRect().top - from.pane.getBoundingClientRect().top;
   refreshActive();
   layout();
-  if (reveal && id != null) {
-    const el = anchorOf(id);
-    const r = el?.getBoundingClientRect();
-    if (el && r && (r.top < 70 || r.bottom > innerHeight - 20)) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  const card = id != null ? margin.querySelector<HTMLElement>(`.card[data-ann="${id}"]`) : null;
+  if (from?.pane === marginPane && card && alignY != null) {
+    setScroll(marginPane, (cardY.get(card) ?? 0) - alignY);
+    syncFrom(marginPane);
   }
 }
 
@@ -528,7 +583,8 @@ function openComposer(kind: ComposerKind, sel: Selected, initial = "") {
   );
   card.append(h("div", "label", label), ta, row);
   margin.append(card);
-  composer = { el: card, ta, initial, top: sel.rect.top - margin.getBoundingClientRect().top };
+  composer = { el: card, ta, initial, top: sel.rect.top - docPane.getBoundingClientRect().top + docPane.scrollTop };
+  alignY = sel.rect.top - docPane.getBoundingClientRect().top;
   if (!sel.range.collapsed) CSS.highlights?.set("pending", new Highlight(sel.range));
   ta.addEventListener("keydown", ev => {
     if (ev.key === "Enter" && !ev.isComposing && !(ev.shiftKey && kind === "comment")) {
@@ -754,11 +810,14 @@ doc.addEventListener("click", e => {
     return;
   }
   const a = (e.target as Element).closest<HTMLElement>("[data-ann]");
-  setActive(a ? Number(a.dataset.ann) : null);
+  setActive(a ? Number(a.dataset.ann) : null, a ? { el: a, pane: docPane } : undefined);
 });
-margin.addEventListener("click", e => {
-  if (e.target === margin) setActive(null);
+marginPane.addEventListener("click", e => {
+  if (e.target === margin || e.target === marginPane) setActive(null);
 });
+docPane.addEventListener("scroll", () => onPaneScroll(docPane), { passive: true });
+marginPane.addEventListener("scroll", () => onPaneScroll(marginPane), { passive: true });
+new ResizeObserver(() => layout()).observe(doc);
 
 selbar.addEventListener("mousedown", e => e.preventDefault());
 selbar.addEventListener("click", e => {
@@ -768,7 +827,6 @@ selbar.addEventListener("click", e => {
   else if (act === "delete") actDelete();
 });
 document.addEventListener("selectionchange", updateSelbar);
-addEventListener("scroll", () => !selbar.hidden && updateSelbar(), { passive: true });
 addEventListener("resize", () => {
   layout();
   updateSelbar();
