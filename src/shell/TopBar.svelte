@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import Code from "@lucide/svelte/icons/code";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Redo2 from "@lucide/svelte/icons/redo-2";
@@ -11,6 +12,7 @@
   import { AUTOSAVE_MS, cancelSave, flushSave, scheduleSave } from "../save";
   import { go, openMergeRequest, toggleFiles } from "../screens";
   import { dirty, st } from "../state.svelte";
+  import { step } from "../sync";
   import { prefs, setPref, ui } from "../ui.svelte";
   import FilesMenu from "./FilesMenu.svelte";
   import Settings from "./Settings.svelte";
@@ -70,7 +72,9 @@
       <Code size={15} /> Source
     </button>
     <span class="spacer"></span>
+    <button class="ic glyph" title="Previous comment or suggestion (⌥↑)" disabled={!st.anns.length || st.sourceMode} onclick={() => step(-1)}><ChevronUp size={16} /></button>
     <span class="counts">{plural(nSugg, "suggestion")} · {plural(nComm, "comment")}</span>
+    <button class="ic glyph" title="Next comment or suggestion (⌥↓)" disabled={!st.anns.length || st.sourceMode} onclick={() => step(1)}><ChevronDown size={16} /></button>
     <span class="spacer"></span>
     {#if dirty()}<span class="dirty" title="Unsaved changes">●</span>{/if}
     <button id="btn-save" title="Commit your changes (⌘S)" disabled={!dirty() || st.savingNow} onclick={() => flushSave()}>

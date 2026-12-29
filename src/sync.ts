@@ -148,3 +148,25 @@ export function setActive(id: number | null, from?: { el: Element; pane: HTMLEle
     syncFrom(marginPane);
   }
 }
+
+/** Selects the next (1) or previous (-1) card in document order and scrolls its text to the reading line. */
+export function step(dir: 1 | -1) {
+  const n = st.anns.length;
+  if (!n) return;
+  let i: number;
+  if (st.active != null) i = (st.active + dir + n) % n;
+  else {
+    const line = docPane.scrollTop + docPane.clientHeight * 0.4;
+    const ys = st.anns.map(a => {
+      const el = anchorOf(a.id);
+      return el ? contentY(docPane, el) : 0;
+    });
+    i = dir > 0 ? ys.findIndex(y => y > line + 1) : ys.findLastIndex(y => y < line - 1);
+    if (i < 0) i = dir > 0 ? 0 : n - 1;
+  }
+  const id = st.anns[i].id;
+  st.alignY = null;
+  setActive(id);
+  const anchor = anchorOf(id);
+  if (anchor) docPane.scrollTo({ top: contentY(docPane, anchor) - docPane.clientHeight * 0.4, behavior: "smooth" });
+}

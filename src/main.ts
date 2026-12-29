@@ -13,7 +13,7 @@ import { changed, flushSave } from "./save";
 import { route, toggleFiles } from "./screens";
 import { getSelected, updateSelbar } from "./selection";
 import { dirty, st } from "./state.svelte";
-import { layout, onPaneScroll, setActive } from "./sync";
+import { layout, onPaneScroll, setActive, step } from "./sync";
 
 /* ---------- events ---------- */
 
@@ -106,6 +106,9 @@ addEventListener("keydown", e => {
   } else if (mod && k === "o") {
     e.preventDefault();
     void toggleFiles();
+  } else if (e.altKey && !mod && (e.key === "ArrowDown" || e.key === "ArrowUp") && !inField && st.currentPath && !st.sourceMode) {
+    e.preventDefault();
+    step(e.key === "ArrowDown" ? 1 : -1);
   } else if (mod && e.altKey && e.code === "KeyM") {
     e.preventDefault();
     actComment();
