@@ -43,8 +43,8 @@ textarea:focus { border-color: var(--accent); }
 .bar .row { display: flex; align-items: center; gap: 4px; height: 44px; min-width: 0; }
 .bar .row + .row { height: 38px; border-top: 1px solid var(--line); }
 .bar .brand { font-weight: 650; letter-spacing: .02em; margin-right: 10px; flex: none; }
-.bar button { height: 28px; padding: 0 10px; border-radius: 7px; flex: none; }
-.bar button.glyph { font-size: 16px; padding: 0 8px; }
+.bar :where(.row) button { height: 28px; padding: 0 10px; border-radius: 7px; flex: none; }
+.bar :where(.row) button.glyph { font-size: 16px; padding: 0 8px; }
 .bar .spacer { flex: 1; }
 .bar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 6px; flex: none; }
 .bar .counts { color: var(--muted); white-space: nowrap; }
