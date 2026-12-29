@@ -18,7 +18,11 @@ export function updateChrome() {
     crumbs.push(link(st.project.path_with_namespace, () => go({})));
     if (st.branch && shown.b) {
       crumbs.push(sepr(), link(st.branch, () => go({ p: st.project!.path_with_namespace })));
-      if (st.currentPath) crumbs.push(sepr(), link(st.currentPath, () => void toggleFiles()));
+      if (st.currentPath) {
+        const file = link(st.currentPath + " ▾", () => void toggleFiles());
+        file.title = "Switch file (⌘O)";
+        crumbs.push(sepr(), file);
+      }
     }
   }
   $("#crumbs").replaceChildren(...crumbs);

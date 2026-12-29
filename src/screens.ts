@@ -298,6 +298,8 @@ export async function toggleFiles() {
     return toast("Could not list files: " + (err as Error).message);
   }
   filesPop.replaceChildren(fileList());
+  const anchor = document.querySelector("#crumbs .file")?.getBoundingClientRect();
+  filesPop.style.left = Math.max(8, Math.min((anchor?.left ?? 8) - 6, innerWidth - 348)) + "px";
   filesPop.hidden = false;
   void fillCounts([filesPop]);
 }

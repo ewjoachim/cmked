@@ -91,7 +91,7 @@ addEventListener("resize", () => {
 
 
 document.addEventListener("mousedown", e => {
-  if (!filesPop.hidden && !filesPop.contains(e.target as Node) && e.target !== $("#btn-open")) filesPop.hidden = true;
+  if (!filesPop.hidden && !filesPop.contains(e.target as Node) && !(e.target as Element).closest?.("#crumbs .file")) filesPop.hidden = true;
 });
 
 addEventListener("keydown", e => {
@@ -128,7 +128,6 @@ srcTa.addEventListener("input", () => {
   changed();
 });
 
-$("#btn-open").addEventListener("click", () => void toggleFiles());
 $("#btn-mr").addEventListener("click", () => void openMergeRequest());
 $("#btn-save").addEventListener("click", () => void flushSave());
 const autosaveBox = $<HTMLInputElement>("#autosave");
