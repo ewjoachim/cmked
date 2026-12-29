@@ -1,5 +1,6 @@
 import { type Ann, applyResolution, attrString } from "./critic";
 import { renderDocument } from "./render";
+import { renderAuthor } from "./author";
 import { cardFor } from "./cards";
 import { closeComposer } from "./composer";
 import { doc, margin } from "./dom";
@@ -14,6 +15,7 @@ export const frontOpen = { value: false, onToggle: () => layout() };
 
 export function render() {
   closeComposer();
+  if (st.sourceMode) return renderAuthor();
   ({ anns: st.anns, textMap: st.textMap, blocks: st.blocks } = renderDocument(st.source, doc, frontOpen));
   if (st.active != null && st.active >= st.anns.length) st.active = null;
   margin.replaceChildren(...st.anns.map(cardFor));

@@ -2,9 +2,12 @@ import { closeComposer } from "./composer";
 import { doc, docPane, h, layoutEl, margin, marginPane, selbar } from "./dom";
 import { updateSelbar } from "./selection";
 import { st } from "./state.svelte";
+import { authorHl } from "./author";
 
-export const anchorOf = (id: number | string | undefined) => doc.querySelector<HTMLElement>(`[data-ann="${id}"]`);
-export const piecesOf = (id: number) => doc.querySelectorAll<HTMLElement>(`[data-ann="${id}"]`);
+/** The element marks live in: the rendered document, or Author mode's coloured copy of the source. */
+const surface = () => (st.sourceMode ? authorHl : doc);
+export const anchorOf = (id: number | string | undefined) => surface().querySelector<HTMLElement>(`[data-ann="${id}"]`);
+export const piecesOf = (id: number) => surface().querySelectorAll<HTMLElement>(`[data-ann="${id}"]`);
 
 export const contentY = (pane: HTMLElement, el: Element) => el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
 
@@ -128,7 +131,7 @@ export function layout() {
 }
 
 export function refreshActive() {
-  doc.querySelectorAll(".cm.active").forEach(el => el.classList.remove("active"));
+  surface().querySelectorAll("[data-ann].active").forEach(el => el.classList.remove("active"));
   margin.querySelectorAll(".card.active:not(.composer)").forEach(el => el.classList.remove("active"));
   if (st.active == null) return;
   piecesOf(st.active).forEach(el => el.classList.add("active"));

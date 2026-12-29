@@ -7,7 +7,8 @@ import TopBar from "./shell/TopBar.svelte";
 import { applyPrefs, ui } from "./ui.svelte";
 import * as gl from "./gitlab";
 import { actComment, actDelete, actSuggest, actType, closeComposer, kindFor, openComposer, withSel } from "./composer";
-import { doc, docPane, margin, marginPane, selbar, srcTa, toast } from "./dom";
+import { doc, docPane, margin, marginPane, selbar, toast } from "./dom";
+import { authorBox } from "./author";
 import { oneLine, redo, render, undo } from "./editing";
 import { changed, flushSave } from "./save";
 import { route, toggleFiles } from "./screens";
@@ -79,7 +80,9 @@ marginPane.addEventListener("click", e => {
 });
 docPane.addEventListener("scroll", () => onPaneScroll(docPane), { passive: true });
 marginPane.addEventListener("scroll", () => onPaneScroll(marginPane), { passive: true });
-new ResizeObserver(() => layout()).observe(doc);
+const resized = new ResizeObserver(() => layout());
+resized.observe(doc);
+resized.observe(authorBox);
 
 selbar.addEventListener("mousedown", e => e.preventDefault());
 selbar.addEventListener("click", e => {
@@ -106,17 +109,17 @@ addEventListener("keydown", e => {
   } else if (mod && k === "o") {
     e.preventDefault();
     void toggleFiles();
-  } else if (e.altKey && !mod && (e.key === "ArrowDown" || e.key === "ArrowUp") && !inField && st.currentPath && !st.sourceMode) {
+  } else if (e.altKey && !mod && (e.key === "ArrowDown" || e.key === "ArrowUp") && !inField && st.currentPath) {
     e.preventDefault();
     step(e.key === "ArrowDown" ? 1 : -1);
   } else if (mod && e.altKey && e.code === "KeyM") {
     e.preventDefault();
     actComment();
-  } else if (mod && k === "z" && !inField && !st.sourceMode) {
+  } else if (mod && k === "z" && !inField) {
     e.preventDefault();
     if (e.shiftKey) redo();
     else undo();
-  } else if (mod && k === "y" && !inField && !st.sourceMode) {
+  } else if (mod && k === "y" && !inField) {
     e.preventDefault();
     redo();
   } else if (e.key === "Escape") {
@@ -129,10 +132,6 @@ addEventListener("keydown", e => {
   }
 });
 
-srcTa.addEventListener("input", () => {
-  st.source = srcTa.value;
-  changed();
-});
 
 addEventListener("beforeunload", e => {
   if (dirty()) e.preventDefault();

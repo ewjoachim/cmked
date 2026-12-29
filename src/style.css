@@ -171,14 +171,30 @@ textarea:focus { border-color: var(--accent); }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px;
   opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: .94; }
-#source-wrap { padding: 24px 20px 40px; display: flex; justify-content: center; }
-#source { width: min(100%, 1000px); height: calc(100vh - 150px); font: 13.5px/1.6 var(--mono); padding: 24px 28px; background: var(--paper); box-shadow: var(--shadow); border: 0; }
+#author { position: relative; max-width: 760px; margin-left: auto; background: var(--paper); box-shadow: var(--shadow); border-radius: 4px; padding: 72px 84px 96px; min-height: 80vh; }
+#author-hl, #author-ta { margin: 0; padding: 0; border: 0; font-family: var(--read-font); font-size: calc(var(--read-size) * var(--read-scale, 1)); line-height: 1.65;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; tab-size: 4; font-variant-ligatures: none; letter-spacing: normal; }
+.author-inner { position: relative; }
+#author-hl { color: var(--ink); }
+#author-ta { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent;
+  color: transparent; caret-color: var(--ink); outline: none; border-radius: 0; }
+#author-ta::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); color: transparent; }
+#author-hl .md-mark, #author-hl .md-meta { color: var(--muted); }
+#author-hl .md-h { color: var(--accent); }
+#author-hl .md-code { color: var(--del); }
+#author-hl [data-ann] { opacity: .45; transition: opacity .15s; }
+#author-hl [data-ann].active, #author-hl [data-ann].caret { opacity: 1; }
+#author-hl .a-syn { color: var(--muted); }
+#author-hl .a-ins { color: var(--ins); background: var(--ins-bg); }
+#author-hl .a-del { color: var(--del); background: var(--del-bg); }
+#author-hl .a-hl { background: var(--hl); }
+#author-hl .a-com { color: var(--ink); background: var(--hl); }
 
 @media (max-width: 1150px) {
   #layout { grid-template-columns: min(calc(50% + 230px), calc(100% - 290px)) minmax(0, 1fr); }
   #doc-pane { padding-right: 11px; }
   #margin-pane { padding-left: 11px; }
   #margin { width: 260px; }
-  #doc { padding: 48px 44px 72px; }
+  #doc, #author { padding: 48px 44px 72px; }
   .front { margin: -24px -20px 28px; }
 }

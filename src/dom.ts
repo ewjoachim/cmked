@@ -15,7 +15,6 @@ export const margin = $("#margin");
 export const layoutEl = $("#layout");
 export const docPane = $("#doc-pane");
 export const marginPane = $("#margin-pane");
-export const srcTa = $<HTMLTextAreaElement>("#source");
 export const selbar = $("#selbar");
 
 export function btn(label: string, cls: string, fn: () => void, title?: string) {

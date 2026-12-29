@@ -1,7 +1,6 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
-  import Code from "@lucide/svelte/icons/code";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Redo2 from "@lucide/svelte/icons/redo-2";
   import SettingsIcon from "@lucide/svelte/icons/settings";
@@ -65,16 +64,17 @@
 
 {#if st.currentPath}
   <div class="row">
-    <button class="ic glyph" title="Undo (⌘Z)" disabled={!st.undoStack.length || st.sourceMode} onclick={undo}><Undo2 size={16} /></button>
-    <button class="ic glyph" title="Redo (⇧⌘Z)" disabled={!st.redoStack.length || st.sourceMode} onclick={redo}><Redo2 size={16} /></button>
+    <button class="ic glyph" title="Undo (⌘Z)" disabled={!st.undoStack.length} onclick={undo}><Undo2 size={16} /></button>
+    <button class="ic glyph" title="Redo (⇧⌘Z)" disabled={!st.redoStack.length} onclick={redo}><Redo2 size={16} /></button>
     <span class="sep"></span>
-    <button class={["ic", { on: st.sourceMode }]} title="Edit the raw Markdown" onclick={() => setSourceMode(!st.sourceMode)}>
-      <Code size={15} /> Source
-    </button>
+    <span class="seg">
+      <button aria-pressed={!st.sourceMode} title="Read the rendered text; typing suggests changes" onclick={() => setSourceMode(false)}>Review</button>
+      <button aria-pressed={st.sourceMode} title="Edit the Markdown directly" onclick={() => setSourceMode(true)}>Author</button>
+    </span>
     <span class="spacer"></span>
-    <button class="ic glyph" title="Previous comment or suggestion (⌥↑)" disabled={!st.anns.length || st.sourceMode} onclick={() => step(-1)}><ChevronUp size={16} /></button>
+    <button class="ic glyph" title="Previous comment or suggestion (⌥↑)" disabled={!st.anns.length} onclick={() => step(-1)}><ChevronUp size={16} /></button>
     <span class="counts">{plural(nSugg, "suggestion")} · {plural(nComm, "comment")}</span>
-    <button class="ic glyph" title="Next comment or suggestion (⌥↓)" disabled={!st.anns.length || st.sourceMode} onclick={() => step(1)}><ChevronDown size={16} /></button>
+    <button class="ic glyph" title="Next comment or suggestion (⌥↓)" disabled={!st.anns.length} onclick={() => step(1)}><ChevronDown size={16} /></button>
     <span class="spacer"></span>
     {#if dirty()}<span class="dirty" title="Unsaved changes">●</span>{/if}
     <button id="btn-save" title="Commit your changes (⌘S)" disabled={!dirty() || st.savingNow} onclick={() => flushSave()}>

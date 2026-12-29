@@ -1,5 +1,4 @@
 import * as gl from "./gitlab";
-import { srcTa } from "./dom";
 import { pushUndo, render } from "./editing";
 import { dirty, st } from "./state.svelte";
 import { prefs, toast } from "./ui.svelte";
@@ -59,8 +58,7 @@ export async function resolveConflict(path: string): Promise<void> {
     st.source = st.saved = file.text;
     st.lastCommit = file.lastCommit;
     st.active = null;
-    if (st.sourceMode) srcTa.value = st.source;
-    else render();
+    render();
   } catch (err) {
     toast(`Could not reload ${path}: ${(err as Error).message}`);
   }

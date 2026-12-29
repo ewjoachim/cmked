@@ -1,7 +1,6 @@
 import { scanCritic } from "./critic";
 import { literalRanges, parseMarkdown } from "./render";
 import * as gl from "./gitlab";
-import { setSourceMode } from "./chrome";
 import { closeComposer } from "./composer";
 import { docPane, layoutEl } from "./dom";
 import { render } from "./editing";
@@ -28,7 +27,6 @@ export function go(r: Route) {
 function show(screen: Screen) {
   closeComposer();
   hideSelbar();
-  setSourceMode(false);
   st.currentPath = null;
   st.source = st.saved = "";
   st.anns = [];
@@ -118,7 +116,6 @@ async function openFile(path: string) {
   st.redoStack = [];
   st.active = null;
   ui.screen = { kind: "none" };
-  setSourceMode(false);
   layoutEl.hidden = false;
   st.alignY = null;
   render();
