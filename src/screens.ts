@@ -151,17 +151,36 @@ export async function fillCounts(lists: HTMLElement[]) {
     for (const el of list.querySelectorAll<HTMLElement>("[data-path]")) {
       const f = st.files.find(x => x.path === el.dataset.path)!;
       const n = f.path === st.currentPath ? st.anns.length : countCache[f.id];
-      el.querySelector(".count")!.textContent = n ? String(n) : "";
+      const badge = el.querySelector<HTMLElement>(".count")!;
+      badge.replaceChildren();
+      badge.hidden = !n;
+      if (n) {
+        badge.append(bubble(), String(n));
+        badge.title = `${n} open comment${n === 1 ? "" : "s"} and suggestion${n === 1 ? "" : "s"}`;
+      }
     }
   }
+}
+
+function bubble() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M3 2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8l-3.5 2.8V12H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z");
+  svg.append(path);
+  return svg;
 }
 
 export function fileList() {
   const list = listOf(
     st.files,
     f => {
-      const slash = f.path.lastIndexOf("/") + 1;
-      return [h("span", "dir", f.path.slice(0, slash)), document.createTextNode(f.path.slice(slash)), h("span", "count")];
+      const slash = f.path.lastIndexOf("/");
+      const name = h("span", "name");
+      if (slash >= 0) name.append(h("span", "folder", f.path.slice(0, slash)));
+      name.append(f.path.slice(slash + 1));
+      return [name, h("span", "count")];
     },
     f => {
       filesPop.hidden = true;
