@@ -300,6 +300,7 @@ export async function toggleFiles() {
   filesPop.replaceChildren(fileList());
   const anchor = document.querySelector("#crumbs .file")?.getBoundingClientRect();
   filesPop.style.left = Math.max(8, Math.min((anchor?.left ?? 8) - 6, innerWidth - 348)) + "px";
+  filesPop.style.top = (anchor?.bottom ?? 40) + 6 + "px";
   filesPop.hidden = false;
   void fillCounts([filesPop]);
 }
