@@ -31,7 +31,6 @@ export function updateChrome() {
   const ns = st.anns.filter(isSuggestion).length;
   const nc = st.anns.length - ns;
   $("#counts").textContent = `${ns} suggestion${ns === 1 ? "" : "s"} · ${nc} comment${nc === 1 ? "" : "s"}`;
-  $<HTMLButtonElement>("#btn-accept-all").disabled = $<HTMLButtonElement>("#btn-reject-all").disabled = !ns || st.sourceMode;
   $<HTMLButtonElement>("#btn-undo").disabled = !st.undoStack.length || st.sourceMode;
   $<HTMLButtonElement>("#btn-redo").disabled = !st.redoStack.length || st.sourceMode;
 }

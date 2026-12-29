@@ -3,7 +3,7 @@
 Review Markdown files in the browser, Google Docs style, and keep every comment and suggestion in the file itself as [CriticMarkup](https://github.com/CriticMarkup/CriticMarkup-toolkit).
 
 - Select text to comment, suggest a replacement or suggest a deletion; type at the cursor to suggest an insertion.
-- Accept or reject suggestions from the margin, one by one or all at once; reply to comments.
+- Accept or reject suggestions from the margin; reply to comments.
 - Each mark records who made it and when: `{++new text++}{author=Name time=1798208021}`.
 - Markdown is parsed with [mdast-util-from-markdown](https://github.com/syntax-tree/mdast-util-from-markdown) (remark's parser), with front matter and footnotes. As in Obsidian, single line breaks are kept.
 - Light/dark themes, serif/sans reading fonts.

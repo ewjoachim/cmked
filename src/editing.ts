@@ -1,9 +1,9 @@
-import { type Ann, applyResolution, attrString, isSuggestion } from "./critic";
+import { type Ann, applyResolution, attrString } from "./critic";
 import { renderDocument } from "./render";
 import { cardFor } from "./cards";
 import { updateChrome } from "./chrome";
 import { closeComposer } from "./composer";
-import { doc, margin, pref, toast } from "./dom";
+import { doc, margin, pref } from "./dom";
 import { changed } from "./save";
 import { dirty, st } from "./state";
 import { layout, refreshActive, setActive } from "./sync";
@@ -47,16 +47,6 @@ export function resolve(a: Ann, accept: boolean) {
   st.source = applyResolution(st.source, a, accept);
   st.active = null;
   render();
-}
-
-export function resolveAll(accept: boolean) {
-  const list = st.anns.filter(isSuggestion).sort((x, y) => y.s - x.s);
-  if (!list.length) return;
-  pushUndo();
-  for (const a of list) st.source = applyResolution(st.source, a, accept);
-  st.active = null;
-  render();
-  toast(`${accept ? "Accepted" : "Rejected"} ${list.length} suggestion${list.length === 1 ? "" : "s"}`);
 }
 
 export function undo() {

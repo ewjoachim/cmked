@@ -3,7 +3,7 @@ import * as gl from "./gitlab";
 import { applyPrefs, setSourceMode, updateChrome } from "./chrome";
 import { actComment, actDelete, actSuggest, actType, closeComposer, kindFor, openComposer, withSel } from "./composer";
 import { $, doc, docPane, filesPop, margin, marginPane, pref, selbar, srcTa, toast } from "./dom";
-import { oneLine, redo, render, resolveAll, undo } from "./editing";
+import { oneLine, redo, render, undo } from "./editing";
 import { AUTOSAVE_MS, autosave, changed, flushSave, saveTimer, scheduleSave } from "./save";
 import { openMergeRequest, route, toggleFiles } from "./screens";
 import { getSelected, updateSelbar } from "./selection";
@@ -140,8 +140,6 @@ autosaveBox.addEventListener("change", () => {
 });
 $("#btn-undo").addEventListener("click", undo);
 $("#btn-redo").addEventListener("click", redo);
-$("#btn-accept-all").addEventListener("click", () => resolveAll(true));
-$("#btn-reject-all").addEventListener("click", () => resolveAll(false));
 $("#btn-source").addEventListener("click", () => setSourceMode(!st.sourceMode));
 $("#btn-name").addEventListener("click", () => {
   const v = prompt("Your name, shown on your comments and suggestions:", pref.get("name") ?? "");
