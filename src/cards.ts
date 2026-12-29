@@ -2,9 +2,14 @@ import { type Ann, type Attrs, type Comment, commentToSource, isSuggestion } fro
 import { autoGrow } from "./composer";
 import { $, btn, h, icon, marginPane } from "./dom";
 import Check from "@lucide/svelte/icons/check";
+import Trash2 from "@lucide/svelte/icons/trash-2";
 import X from "@lucide/svelte/icons/x";
 import { apply, resolve, stamp } from "./editing";
 import { st } from "./state.svelte";
+import { prefs } from "./ui.svelte";
+
+/** In Review mode, your own comment with no replies is deleted rather than resolved. */
+const ownLoneComment = (a: Ann) => !st.sourceMode && a.comments.length === 1 && !!prefs.name && a.comments[0].attrs.author === prefs.name;
 import { layout, piecesOf, setActive } from "./sync";
 
 /* ---------- margin cards ---------- */
@@ -50,7 +55,9 @@ export function cardFor(a: Ann) {
   }
   const act = h("div", "actions");
   if (isSuggestion(a)) act.append(icon(btn("Accept", "ok", () => resolve(a, true)), Check), icon(btn("Reject", "no", () => resolve(a, false)), X));
-  else act.append(icon(btn("Resolve", "ok", () => resolve(a, true), "Remove this comment thread"), Check));
+  else act.append(ownLoneComment(a)
+        ? icon(btn("Delete", "no", () => resolve(a, true), "Delete your comment"), Trash2)
+        : icon(btn("Resolve", "ok", () => resolve(a, true), "Remove this comment thread"), Check));
   act.append(h("span", "grow"), btn("Reply", "reply-btn", () => openReply(c, a)));
   c.append(act);
   c.addEventListener("click", () => st.active !== a.id && setActive(a.id, { el: c, pane: marginPane }));
