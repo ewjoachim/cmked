@@ -199,3 +199,23 @@ textarea:focus { border-color: var(--accent); }
   #doc, #author { padding: 48px 44px 72px; }
   .front { margin: -24px -20px 28px; }
 }
+
+@media (max-width: 760px) {
+  .bar { padding: 0 8px; }
+  .bar .brand { display: none; }
+  .bar .row + .row { overflow-x: auto; scrollbar-width: none; }
+  .crumbs button { max-width: 28vw; }
+  #layout { grid-template-columns: minmax(0, 1fr); }
+  #doc-pane { padding: 12px 8px 40vh; }
+  #doc, #author { padding: 24px 18px 40px; }
+  .front { margin: -12px -6px 20px; }
+  #margin-pane { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; max-height: 45vh; padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+  #margin-pane:not(:has(.card.active, .card.composer)) { display: none; }
+  #margin { width: auto; height: auto !important; }
+  #margin .card { position: static !important; }
+  #margin .card:not(.active, .composer) { display: none; }
+  .files-pop { width: calc(100vw - 16px); left: 8px !important; }
+  .settings { left: 8px; right: 8px; width: auto; }
+}
+

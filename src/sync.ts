@@ -61,7 +61,10 @@ export function setScroll(pane: HTMLElement, top: number) {
   expected.set(pane, pane.scrollTop);
 }
 
+const narrow = matchMedia("(max-width: 760px)");
+
 export function syncFrom(src: HTMLElement) {
+  if (narrow.matches) return;
   const line = readingLine();
   const fromDoc = src === docPane;
   setScroll(fromDoc ? marginPane : docPane, mapY(src.scrollTop + line, fromDoc ? 0 : 1) - line);

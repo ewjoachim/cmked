@@ -197,8 +197,11 @@ export async function commitFile(p: Project, branch: string, path: string, text:
 export const isConflict = (err: unknown) => err instanceof ApiError && err.status === 400 && /changed since/i.test(err.message);
 
 export async function mergeRequestUrl(p: Project, branch: string) {
-  const open = (await (await api(`/projects/${pid(p)}/merge_requests?state=opened&source_branch=${enc(branch)}`)).json()) as { web_url: string }[];
-  return open[0]?.web_url ?? `${p.web_url}/-/merge_requests/new?${new URLSearchParams({ "merge_request[source_branch]": branch })}`;
+  const open = (await (await api(`/merge_requests?scope=all&state=opened&source_branch=${enc(branch)}`)).json()) as {
+    web_url: string;
+    source_project_id: number;
+  }[];
+  return open.find(mr => mr.source_project_id === p.id)?.web_url ?? `${p.web_url}/-/merge_requests/new?${new URLSearchParams({ "merge_request[source_branch]": branch })}`;
 }
 
 export const branchUrl = (p: Project, branch: string) => `${p.web_url}/-/tree/${branch.split("/").map(enc).join("/")}`;
