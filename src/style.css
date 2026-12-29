@@ -142,7 +142,7 @@ textarea:focus { border-color: var(--accent); }
 
 #margin { position: relative; width: 300px; }
 .card { position: absolute; left: 0; right: 0; background: var(--card); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px 8px;
-  --card-color: var(--hl-strong); border-left: 3px solid var(--card-color); transition: box-shadow .18s; cursor: pointer; line-height: 1.45; }
+  --card-color: var(--hl-strong); border-left: 3px solid var(--card-color); transition: box-shadow .18s ease, border-left-width .18s ease, padding-left .18s ease; cursor: pointer; line-height: 1.45; }
 .card.sugg { --card-color: var(--ins); }
 .card.active { box-shadow: 0 0 0 1px var(--card-color), var(--shadow-strong); border-left-width: 6px; padding-left: 9px; cursor: default; }
 .card .meta { display: flex; gap: 6px; align-items: baseline; margin-bottom: 3px; }
