@@ -1,20 +1,19 @@
 import * as gl from "./gitlab";
-import { updateChrome } from "./chrome";
-import { pref, srcTa, toast } from "./dom";
+import { srcTa } from "./dom";
 import { pushUndo, render } from "./editing";
-import { dirty, st } from "./state";
+import { dirty, st } from "./state.svelte";
+import { prefs, toast } from "./ui.svelte";
 
 export const AUTOSAVE_MS = 10_000;
 
 export let saveTimer: ReturnType<typeof setTimeout> | undefined;
 export let saving: Promise<void> = Promise.resolve();
-export let savingNow = false;
-export const autosave = () => pref.get("autosave") === "1";
 
 export function changed() {
-  updateChrome();
-  if (autosave()) scheduleSave(AUTOSAVE_MS);
+  if (prefs.autosave) scheduleSave(AUTOSAVE_MS);
 }
+
+export const cancelSave = () => clearTimeout(saveTimer);
 
 export function scheduleSave(delay: number) {
   clearTimeout(saveTimer);
@@ -31,8 +30,7 @@ export async function saveNow(force: boolean): Promise<void> {
   const path = st.currentPath;
   if (!path || !dirty() || !st.project || !st.branch) return;
   const text = st.source;
-  savingNow = true;
-  updateChrome();
+  st.savingNow = true;
   try {
     if (force) st.lastCommit = (await gl.readFile(st.project, st.branch, path)).lastCommit;
     const commit = await gl.commitFile(st.project, st.branch, path, text, st.lastCommit, `Review notes on ${path}`);
@@ -44,8 +42,7 @@ export async function saveNow(force: boolean): Promise<void> {
     if (gl.isConflict(err)) return resolveConflict(path);
     toast("Could not save: " + (err as Error).message);
   } finally {
-    savingNow = false;
-    updateChrome();
+    st.savingNow = false;
   }
 }
 

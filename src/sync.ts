@@ -1,7 +1,7 @@
 import { closeComposer } from "./composer";
 import { doc, docPane, h, layoutEl, margin, marginPane, selbar } from "./dom";
 import { updateSelbar } from "./selection";
-import { st } from "./state";
+import { st } from "./state.svelte";
 
 export const anchorOf = (id: number | string | undefined) => doc.querySelector<HTMLElement>(`[data-ann="${id}"]`);
 export const piecesOf = (id: number) => doc.querySelectorAll<HTMLElement>(`[data-ann="${id}"]`);

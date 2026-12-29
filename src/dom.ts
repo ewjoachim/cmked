@@ -1,3 +1,4 @@
+import { mount, type Component } from "svelte";
 
 
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -16,12 +17,6 @@ export const docPane = $("#doc-pane");
 export const marginPane = $("#margin-pane");
 export const srcTa = $<HTMLTextAreaElement>("#source");
 export const selbar = $("#selbar");
-export const filesPop = $("#files-pop");
-
-export const pref = {
-  get: (k: string) => localStorage.getItem("cmked." + k),
-  set: (k: string, v: string) => localStorage.setItem("cmked." + k, v),
-};
 
 export function btn(label: string, cls: string, fn: () => void, title?: string) {
   const b = h("button", cls, label);
@@ -33,11 +28,13 @@ export function btn(label: string, cls: string, fn: () => void, title?: string) 
   return b;
 }
 
-export let toastTimer: ReturnType<typeof setTimeout> | undefined;
-export function toast(msg: string) {
-  const t = $("#toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+export { toast } from "./ui.svelte";
+
+/** Puts a Lucide icon (a Svelte component) at the start of a plain DOM element. */
+export function icon(el: HTMLElement, Icon: Component<{ size?: number }>, size = 14) {
+  const label = [...el.childNodes];
+  el.replaceChildren();
+  mount(Icon, { target: el, props: { size } });
+  el.append(...label);
+  return el;
 }

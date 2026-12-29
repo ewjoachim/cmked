@@ -1,13 +1,18 @@
 import "./style.css";
+import { mount } from "svelte";
+import Home from "./shell/Home.svelte";
+import Selbar from "./shell/Selbar.svelte";
+import Toast from "./shell/Toast.svelte";
+import TopBar from "./shell/TopBar.svelte";
+import { applyPrefs, ui } from "./ui.svelte";
 import * as gl from "./gitlab";
-import { applyPrefs, setSourceMode, updateChrome } from "./chrome";
 import { actComment, actDelete, actSuggest, actType, closeComposer, kindFor, openComposer, withSel } from "./composer";
-import { $, doc, docPane, filesPop, margin, marginPane, pref, selbar, srcTa, toast } from "./dom";
+import { doc, docPane, margin, marginPane, selbar, srcTa, toast } from "./dom";
 import { oneLine, redo, render, undo } from "./editing";
-import { AUTOSAVE_MS, autosave, changed, flushSave, saveTimer, scheduleSave } from "./save";
-import { openMergeRequest, route, toggleFiles } from "./screens";
+import { changed, flushSave } from "./save";
+import { route, toggleFiles } from "./screens";
 import { getSelected, updateSelbar } from "./selection";
-import { dirty, st } from "./state";
+import { dirty, st } from "./state.svelte";
 import { layout, onPaneScroll, setActive } from "./sync";
 
 /* ---------- events ---------- */
@@ -90,9 +95,6 @@ addEventListener("resize", () => {
 });
 
 
-document.addEventListener("mousedown", e => {
-  if (!filesPop.hidden && !filesPop.contains(e.target as Node) && !(e.target as Element).closest?.("#crumbs .file")) filesPop.hidden = true;
-});
 
 addEventListener("keydown", e => {
   const mod = e.metaKey || e.ctrlKey;
@@ -115,7 +117,8 @@ addEventListener("keydown", e => {
     e.preventDefault();
     redo();
   } else if (e.key === "Escape") {
-    if (!filesPop.hidden) filesPop.hidden = true;
+    if (ui.filesOpen) ui.filesOpen = false;
+    else if (ui.settingsOpen) ui.settingsOpen = false;
     else if (st.composer) {
       closeComposer();
       doc.focus({ preventScroll: true });
@@ -128,43 +131,18 @@ srcTa.addEventListener("input", () => {
   changed();
 });
 
-$("#btn-mr").addEventListener("click", () => void openMergeRequest());
-$("#btn-save").addEventListener("click", () => void flushSave());
-const autosaveBox = $<HTMLInputElement>("#autosave");
-autosaveBox.checked = autosave();
-autosaveBox.addEventListener("change", () => {
-  pref.set("autosave", autosaveBox.checked ? "1" : "0");
-  if (autosaveBox.checked && dirty()) scheduleSave(AUTOSAVE_MS);
-  else clearTimeout(saveTimer);
-});
-$("#btn-undo").addEventListener("click", undo);
-$("#btn-redo").addEventListener("click", redo);
-$("#btn-source").addEventListener("click", () => setSourceMode(!st.sourceMode));
-$("#btn-name").addEventListener("click", () => {
-  const v = prompt("Your name, shown on your comments and suggestions:", pref.get("name") ?? "");
-  if (v === null) return;
-  pref.set("name", v.trim());
-  toast(v.trim() ? `Signing as ${v.trim()}` : "Signing anonymously");
-});
-document.querySelectorAll<HTMLButtonElement>(".seg button").forEach(b =>
-  b.addEventListener("click", () => {
-    if (b.dataset.font) pref.set("font", b.dataset.font);
-    else if (b.dataset.theme) pref.set("theme", b.dataset.theme);
-    applyPrefs();
-  }),
-);
 addEventListener("beforeunload", e => {
   if (dirty()) e.preventDefault();
 });
 
 applyPrefs();
-updateChrome();
+mount(TopBar, { target: document.getElementById("bar")! });
+mount(Home, { target: document.getElementById("home-root")! });
+mount(Selbar, { target: selbar });
+mount(Toast, { target: document.getElementById("toast-root")! });
 try {
   const back = await gl.completeSignIn();
-  if (back !== null) {
-    history.replaceState(null, "", location.pathname + back);
-    if (pref.get("name") === null) gl.currentUser().then(u => pref.get("name") === null && pref.set("name", u.name), () => {});
-  }
+  if (back !== null) history.replaceState(null, "", location.pathname + back);
 } catch (err) {
   toast((err as Error).message);
 }

@@ -1,8 +1,10 @@
 import { type Ann, type Attrs, type Comment, commentToSource, isSuggestion } from "./critic";
 import { autoGrow } from "./composer";
-import { $, btn, h, marginPane } from "./dom";
+import { $, btn, h, icon, marginPane } from "./dom";
+import Check from "@lucide/svelte/icons/check";
+import X from "@lucide/svelte/icons/x";
 import { apply, resolve, stamp } from "./editing";
-import { st } from "./state";
+import { st } from "./state.svelte";
 import { layout, piecesOf, setActive } from "./sync";
 
 /* ---------- margin cards ---------- */
@@ -47,8 +49,8 @@ export function cardFor(a: Ann) {
     c.append(row);
   }
   const act = h("div", "actions");
-  if (isSuggestion(a)) act.append(btn("✓ Accept", "ok", () => resolve(a, true)), btn("✕ Reject", "no", () => resolve(a, false)));
-  else act.append(btn("✓ Resolve", "ok", () => resolve(a, true), "Remove this comment thread"));
+  if (isSuggestion(a)) act.append(icon(btn("Accept", "ok", () => resolve(a, true)), Check), icon(btn("Reject", "no", () => resolve(a, false)), X));
+  else act.append(icon(btn("Resolve", "ok", () => resolve(a, true), "Remove this comment thread"), Check));
   act.append(h("span", "grow"), btn("Reply", "reply-btn", () => openReply(c, a)));
   c.append(act);
   c.addEventListener("click", () => st.active !== a.id && setActive(a.id, { el: c, pane: marginPane }));

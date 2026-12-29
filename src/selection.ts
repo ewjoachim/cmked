@@ -1,5 +1,5 @@
 import { $, doc, selbar } from "./dom";
-import { type Selected, loaded, st } from "./state";
+import { type Selected, loaded, st } from "./state.svelte";
 
 /* ---------- selection → source positions ---------- */
 

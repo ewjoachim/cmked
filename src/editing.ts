@@ -1,12 +1,12 @@
 import { type Ann, applyResolution, attrString } from "./critic";
 import { renderDocument } from "./render";
 import { cardFor } from "./cards";
-import { updateChrome } from "./chrome";
 import { closeComposer } from "./composer";
-import { doc, margin, pref } from "./dom";
+import { doc, margin } from "./dom";
 import { changed } from "./save";
-import { dirty, st } from "./state";
+import { dirty, st } from "./state.svelte";
 import { layout, refreshActive, setActive } from "./sync";
+import { prefs, setPref } from "./ui.svelte";
 
 export const frontOpen = { value: false, onToggle: () => layout() };
 
@@ -19,7 +19,6 @@ export function render() {
   margin.replaceChildren(...st.anns.map(cardFor));
   refreshActive();
   layout();
-  updateChrome();
   if (dirty()) changed();
 }
 
@@ -68,12 +67,8 @@ export function redo() {
 }
 
 export function authorName() {
-  let name = pref.get("name");
-  if (name === null) {
-    name = (prompt("Your name, shown on your comments and suggestions:") ?? "").trim();
-    pref.set("name", name);
-  }
-  return name;
+  if (prefs.name === null) setPref("name", (prompt("Your name, shown on your comments and suggestions:") ?? "").trim());
+  return prefs.name ?? "";
 }
 export const stamp = () => attrString(authorName());
 export const oneLine = (t: string) => t.replace(/\s*\n\s*/g, " ");

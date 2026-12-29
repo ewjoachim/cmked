@@ -3,7 +3,7 @@ import { clip } from "./cards";
 import { btn, doc, docPane, h, margin, toast } from "./dom";
 import { apply, oneLine, stamp } from "./editing";
 import { getSelected, hideSelbar } from "./selection";
-import { type Selected, loaded, st } from "./state";
+import { type Selected, loaded, st } from "./state.svelte";
 import { layout, refreshActive } from "./sync";
 
 /* ---------- composer (new comment / suggestion) ---------- */
