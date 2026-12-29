@@ -1,12 +1,12 @@
 import type { Nodes, Parent } from "mdast";
-import { type Ann, type Span, contentRanges, scanCritic, syntaxRanges } from "./critic";
-import { $, margin } from "./dom";
+import { type Ann, type Span, contentRanges, isSuggestion, scanCritic, syntaxRanges } from "./critic";
+import { $, docPane, margin } from "./dom";
 import { literalRanges, parseMarkdown } from "./render";
 import { cardFor } from "./cards";
 import { redo, undo } from "./editing";
 import { changed } from "./save";
 import { dirty, st } from "./state.svelte";
-import { layout, refreshActive } from "./sync";
+import { layout, refreshActive, setActive } from "./sync";
 
 export const authorBox = $("#author");
 export const authorHl = $("#author-hl");
@@ -70,7 +70,7 @@ function markdownMarks(src: string): Mark[] {
 function criticMarks(anns: Ann[]): Mark[] {
   const marks: Mark[] = [];
   for (const a of anns) {
-    marks.push({ s: a.s, e: a.e, cls: "a-syn", ann: a.id });
+    marks.push({ s: a.s, e: a.e, cls: isSuggestion(a) ? "a-syn k-sugg" : "a-syn k-note", ann: a.id });
     for (const [s, e] of syntaxRanges(a)) marks.push({ s, e, cls: "a-syn", ann: a.id });
     for (const { range, cls } of contentRanges(a)) marks.push({ s: range[0], e: range[1], cls: cls.replace("cm-", "a-"), ann: a.id });
     for (const c of a.comments) marks.push({ s: c.s, e: c.e, cls: "a-com", ann: a.id });
@@ -131,13 +131,25 @@ export function renderAuthor() {
   if (dirty()) changed();
 }
 
-/** Brings the mark under the text cursor back to full colour. */
+let caretSelected: number | null = null;
+
+/** Brings the mark under the text cursor back to full colour and selects its card. */
 function markCaret() {
   authorHl.querySelectorAll(".caret").forEach(el => el.classList.remove("caret"));
   if (document.activeElement !== authorTa) return;
   const pos = authorTa.selectionStart;
   const a = st.anns.find(x => x.s <= pos && pos <= x.e);
-  if (a) authorHl.querySelectorAll(`[data-ann="${a.id}"]`).forEach(el => el.classList.add("caret"));
+  if (!a) {
+    if (caretSelected != null && st.active === caretSelected) setActive(null);
+    caretSelected = null;
+    return;
+  }
+  const pieces = authorHl.querySelectorAll<HTMLElement>(`[data-ann="${a.id}"]`);
+  pieces.forEach(el => el.classList.add("caret"));
+  if (st.active !== a.id) {
+    caretSelected = a.id;
+    setActive(a.id, { el: pieces[0], pane: docPane });
+  }
 }
 
 let typed = st.source;

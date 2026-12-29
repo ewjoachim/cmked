@@ -181,9 +181,11 @@ textarea:focus { border-color: var(--accent); }
 #author-hl .md-mark, #author-hl .md-meta { color: var(--muted); }
 #author-hl .md-h { color: var(--accent); }
 #author-hl .md-code { color: var(--del); }
-#author-hl [data-ann] { opacity: .45; transition: opacity .15s; }
+#author-hl [data-ann] { --mark: var(--hl-strong); opacity: .5; transition: opacity .15s, background-color .15s; }
+#author-hl [data-ann].k-sugg { --mark: var(--ins); }
 #author-hl [data-ann].active, #author-hl [data-ann].caret { opacity: 1; }
-#author-hl .a-syn { color: var(--muted); }
+#author-hl [data-ann]:is(.active, .caret):not(.a-ins, .a-del, .a-hl, .a-com) { background-color: color-mix(in srgb, var(--mark) 14%, transparent); }
+#author-hl .a-syn { color: var(--mark); }
 #author-hl .a-ins { color: var(--ins); background: var(--ins-bg); }
 #author-hl .a-del { color: var(--del); background: var(--del-bg); }
 #author-hl .a-hl { background: var(--hl); }
