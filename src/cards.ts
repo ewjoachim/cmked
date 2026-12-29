@@ -4,7 +4,7 @@ import { $, btn, h, icon, marginPane } from "./dom";
 import Check from "@lucide/svelte/icons/check";
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import X from "@lucide/svelte/icons/x";
-import { apply, resolve, stamp } from "./editing";
+import { apply, oneLine, resolve, stamp } from "./editing";
 import { st } from "./state.svelte";
 import { prefs } from "./ui.svelte";
 
@@ -38,8 +38,10 @@ export function cardFor(a: Ann) {
   const c = h("div", "card " + (isSuggestion(a) ? "sugg" : "note"));
   c.dataset.ann = String(a.id);
   if (isSuggestion(a)) {
-    if (a.attrs.author || a.attrs.time) c.append(metaRow(a.attrs));
+    const meta = metaRow(a.attrs);
     const line = h("div", "sugg-line");
+    if (a.t !== "del") meta.append(h("span", "grow"), btn("Edit", "edit-btn", () => editSuggestion(line, a), "Change the suggested text"));
+    if (meta.childElementCount) c.append(meta);
     if (a.t === "sub") line.append(h("span", "tag", "Replace "), h("q", "old", clip(a.oldText)), " with ", h("q", "new", clip(a.newText)));
     else if (a.t === "ins") line.append(h("span", "tag", "Add "), h("q", "new", clip(a.text)));
     else line.append(h("span", "tag", "Delete "), h("q", "old", clip(a.text)));
@@ -66,6 +68,44 @@ export function cardFor(a: Ann) {
   return c;
 }
 
+
+/** Edits the new text of an insertion or replacement in place. */
+export function editSuggestion(line: HTMLElement, a: Ann) {
+  setActive(a.id);
+  const existing = line.parentElement!.querySelector<HTMLTextAreaElement>(".sugg-edit");
+  if (existing) return existing.focus();
+  const [s, e] = a.t === "sub" ? [a.newS, a.newE] : [a.inS, a.inE];
+  const current = a.t === "sub" ? a.newText : a.text;
+  const ta = h("textarea", "sugg-edit");
+  ta.rows = 1;
+  ta.value = current;
+  const close = () => {
+    ta.remove();
+    line.hidden = false;
+    layout();
+  };
+  const submit = () => {
+    const v = oneLine(ta.value);
+    if (!v.trim() || v === current) return close();
+    apply(s, e, v, a.s);
+  };
+  line.hidden = true;
+  line.after(ta);
+  ta.addEventListener("click", ev => ev.stopPropagation());
+  ta.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" && !ev.isComposing) {
+      ev.preventDefault();
+      submit();
+    }
+    if (ev.key === "Escape") {
+      ev.stopPropagation();
+      close();
+    }
+  });
+  ta.addEventListener("input", () => autoGrow(ta));
+  autoGrow(ta);
+  ta.focus({ preventScroll: true });
+}
 
 export function editComment(row: HTMLElement, text: HTMLElement, com: Comment, a: Ann) {
   setActive(a.id);

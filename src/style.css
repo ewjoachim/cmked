@@ -161,7 +161,6 @@ textarea:focus { border-color: var(--accent); }
 .card .actions { display: flex; gap: 2px; margin: 6px -6px 0; }
 .card .actions .grow { flex: 1; }
 .card .ok { color: var(--ins); } .card .no { color: var(--del); }
-.card:not(.active) .reply-btn, .card:not(.active) .edit-btn { display: none; }
 .card .edit-btn { padding: 0 6px; font-size: 11.5px; color: var(--muted); }
 .card .meta:not(:has(b, time)) { margin-bottom: 0; }
 .card .reply { margin-top: 8px; }
