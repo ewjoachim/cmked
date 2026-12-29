@@ -2,10 +2,16 @@
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
+  import { render } from "../editing";
   import { signOut } from "../screens";
+  import { loaded } from "../state.svelte";
   import { type Font, type Size, type Theme, prefs, setPref, ui } from "../ui.svelte";
 
   let el: HTMLElement;
+  function setName(name: string) {
+    setPref("name", name);
+    if (loaded()) render();
+  }
   function outside(e: MouseEvent) {
     const t = e.target as Element;
     if (!el.contains(t) && !t.closest("#settings-btn")) ui.settingsOpen = false;
@@ -30,7 +36,7 @@
 <div class="popover settings" bind:this={el}>
   <label class="field">
     <span class="label">Your name</span>
-    <input value={prefs.name ?? ""} placeholder="Shown on your comments" oninput={e => setPref("name", e.currentTarget.value.trim())} />
+    <input value={prefs.name ?? ""} placeholder="Shown on your comments" oninput={e => setName(e.currentTarget.value.trim())} />
   </label>
   <div class="field">
     <span class="label">Reading font</span>

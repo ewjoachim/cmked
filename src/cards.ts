@@ -6,10 +6,16 @@ import Trash2 from "@lucide/svelte/icons/trash-2";
 import X from "@lucide/svelte/icons/x";
 import { apply, oneLine, resolve, stamp } from "./editing";
 import { st } from "./state.svelte";
-import { prefs } from "./ui.svelte";
+import { prefs, ui } from "./ui.svelte";
 
 /** In Review mode, your own comment with no replies is deleted rather than resolved. */
-const ownLoneComment = (a: Ann) => !st.sourceMode && a.comments.length === 1 && !!prefs.name && a.comments[0].attrs.author === prefs.name;
+const ownLoneComment = (a: Ann) => !st.sourceMode && a.comments.length === 1 && isMine(a.comments[0].attrs.author);
+
+/** Whether an author name is you: your name in settings, or your GitLab name or username. */
+function isMine(author: string | undefined) {
+  const me = [prefs.name, ui.user?.name, ui.user?.username].filter(Boolean).map(n => n!.toLowerCase());
+  return !!author && me.includes(author.toLowerCase());
+}
 import { layout, piecesOf, setActive } from "./sync";
 
 /* ---------- margin cards ---------- */

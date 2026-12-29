@@ -136,6 +136,7 @@ async function loadUser() {
   try {
     ui.user = await gl.currentUser();
     if (prefs.name === null) setPref("name", ui.user.name);
+    if (st.currentPath) render();
   } catch {}
 }
 
